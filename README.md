@@ -1,0 +1,2 @@
+# zomboid-config-manager
+
