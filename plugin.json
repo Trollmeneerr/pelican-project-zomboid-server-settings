@@ -1,0 +1,15 @@
+{
+    "id": "zomboid-config-manager",
+    "identifier": "zomboid-config-manager",
+    "name": "Zomboid Config Manager",
+    "description": "Build 42 world-save config manager with live map Coordinate Locking (C / middle-click), multi-file Custom Spawn Regions & Pin editing, SPA-safe script bootstrapper, and Zomboid-only server tab.",
+    "version": "2.2.9",
+    "author": "Trollmeneerr",
+    "category": "plugin",
+    "url": "https://isyourrefrigerator.online",
+    "namespace": "ZomboidConfigManager",
+    "class": "ZomboidConfigManagerPlugin",
+    "panels": [
+        "server"
+    ]
+}

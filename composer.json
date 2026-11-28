@@ -1,0 +1,14 @@
+{
+    "name": "trollmeneerr/zomboid-config-manager",
+    "description": "Pelican Panel plugin for Project Zomboid Build 42 world-save configuration management.",
+    "type": "pelican-plugin",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "ZomboidConfigManager\\": "src/"
+        }
+    }
+}
