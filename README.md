@@ -34,3 +34,19 @@ You need admin access to your Pelican panel.
 ### Updating
 
 Use the same steps with the newest version. Your settings are kept.
+
+## Settings for your setup
+
+Everything works without changes on the common Project Zomboid eggs. If your egg is set up differently, add these lines to the panel's `.env` file, then restart the panel.
+
+| Setting | What it does | Default |
+|---|---|---|
+| `ZCM_SERVER_NAME_VARIABLE` | The startup variable that holds your world (save) name. | `SERVER_NAME` |
+| `ZCM_CONFIG_DIRS` | Where to look for the server's settings folder, in order (comma-separated). | `.cache/Server,Zomboid/Server` |
+| `ZCM_MAP_TILES` | Where the map pictures are loaded from. Change this when a new map version is published. | projectzomboidmap.com |
+
+## Who can use it
+
+Server owners and admins can use everything. Subusers need the **read files** permission to see the pages, **create** and **update files** to save changes, **delete files** to delete saves and presets, and **restart** to restart the server.
+
+Saved server-setting presets and the spawn library are private to each user.

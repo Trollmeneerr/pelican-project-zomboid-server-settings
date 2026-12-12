@@ -128,9 +128,31 @@ class SpawnService
         return ServerFiles::besideConfigDir($this->files->configDir($server), 'pz_custom_spawns.json');
     }
 
+    /** The spawn-region library is kept per user; the old shared file is still read for root admins. */
     public static function panelLibraryPath(): string
     {
+        $userId = auth()->id();
+
+        return $userId !== null
+            ? ServerFiles::panelDataDir() . '/spawn_library/user-' . (int) $userId . '.json'
+            : self::legacyPanelLibraryPath();
+    }
+
+    public static function legacyPanelLibraryPath(): string
+    {
         return ServerFiles::panelDataDir() . '/shared_custom_spawns.json';
+    }
+
+    /** This user's library file, or the legacy shared one for a root admin who has none yet. */
+    private static function readableLibraryPath(): string
+    {
+        $path = self::panelLibraryPath();
+        $user = auth()->user();
+        if (! is_file($path) && $user !== null && method_exists($user, 'isRootAdmin') && $user->isRootAdmin()) {
+            return self::legacyPanelLibraryPath();
+        }
+
+        return $path;
     }
 
     /**
@@ -260,9 +282,10 @@ class SpawnService
     {
         $panelPath = self::panelLibraryPath();
         if (! is_dir(dirname($panelPath))) {
-            @mkdir(dirname($panelPath), 0775, true);
+            @mkdir(dirname($panelPath), 0770, true);
         }
-        $existing = is_file($panelPath) ? json_decode((string) @file_get_contents($panelPath), true) : null;
+        $readPath = self::readableLibraryPath();
+        $existing = is_file($readPath) ? json_decode((string) @file_get_contents($readPath), true) : null;
 
         $merged = [];
         foreach (is_array($existing['customRegions'] ?? null) ? $existing['customRegions'] : [] as $er) {
@@ -286,7 +309,7 @@ class SpawnService
     /** @return array<int, array{name: string, type: string, path: string, pins: array<int, array<string, mixed>>}> */
     public function panelLibrary(): array
     {
-        $path = self::panelLibraryPath();
+        $path = self::readableLibraryPath();
         $decoded = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
         if (! is_array($decoded)) {
             return [];
@@ -317,7 +340,8 @@ class SpawnService
     public function deleteFromPanelLibrary(string $regionName): void
     {
         $path = self::panelLibraryPath();
-        $decoded = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
+        $readPath = self::readableLibraryPath();
+        $decoded = is_file($readPath) ? json_decode((string) @file_get_contents($readPath), true) : null;
         if (! is_array($decoded)) {
             return;
         }
@@ -328,6 +352,9 @@ class SpawnService
         ));
         $encoded = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if (is_string($encoded)) {
+            if (! is_dir(dirname($path))) {
+                @mkdir(dirname($path), 0770, true);
+            }
             @file_put_contents($path, $encoded, LOCK_EX);
         }
     }

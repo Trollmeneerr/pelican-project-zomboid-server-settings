@@ -3,7 +3,7 @@
     "identifier": "zomboid-config-manager",
     "name": "Project Zomboid Server Settings",
     "description": "Project Zomboid (Build 42) world-save editor in native Pelican pages: server settings, sandbox (with mod options and starter kit), spawn towns and custom spawn pins on a built-in map, presets, and the custom spawns mod.",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "author": "Trollmeneerr",
     "category": "plugin",
     "url": "https://isyourrefrigerator.online",

@@ -202,7 +202,12 @@ class ServerFiles
             return $this->configDirs[$server->id] = $relative !== '' ? "{$relative}/Server" : 'Server';
         }
 
-        foreach (['.cache/Server', 'Zomboid/Server'] as $candidate) {
+        $candidates = (array) config('zomboid-config-manager.config_dirs', ['.cache/Server', 'Zomboid/Server']);
+        foreach ($candidates as $candidate) {
+            $candidate = trim((string) $candidate, '/');
+            if ($candidate === '' || str_contains($candidate, '..')) {
+                continue;
+            }
             if ($this->tryList($server, $candidate) !== null) {
                 return $this->configDirs[$server->id] = $candidate;
             }

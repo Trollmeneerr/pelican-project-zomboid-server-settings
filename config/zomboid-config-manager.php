@@ -1,6 +1,18 @@
 <?php
 
 return [
+    /*
+     * The egg variable that holds the save (world) name the server boots. Most Project Zomboid eggs use
+     * SERVER_NAME; change it if yours uses a different variable.
+     */
+    'server_name_variable' => env('ZCM_SERVER_NAME_VARIABLE', 'SERVER_NAME'),
+
+    /*
+     * Where to look for the server's config folder (relative to the server's root), in order, when the
+     * startup command has no -cachedir. Comma-separated in .env, e.g. ZCM_CONFIG_DIRS=".cache/Server,Zomboid/Server".
+     */
+    'config_dirs' => array_values(array_filter(array_map('trim', explode(',', (string) env('ZCM_CONFIG_DIRS', '.cache/Server,Zomboid/Server'))))),
+
     'map' => [
         // DeepZoom tiles for the map picker (pzmap2dzi output). When projectzomboidmap.com publishes a new
         // build, update the folder name here; the layout (layer{floor}_files/{level}/{col}_{row}.jpg) stays the same.

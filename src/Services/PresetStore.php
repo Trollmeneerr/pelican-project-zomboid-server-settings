@@ -116,31 +116,56 @@ class PresetStore
 
     /* ------------------------------------------------------------------ ini (panel-wide) */
 
+    /**
+     * Presets hold join/RCON passwords and tokens, so each user gets their own folder. Presets saved by
+     * older versions (one shared folder) are only shown to root admins.
+     */
     private function iniDir(): string
     {
+        $userId = auth()->id();
+
+        return $this->legacyIniDir() . ($userId !== null ? '/user-' . (int) $userId : '');
+    }
+
+    private function legacyIniDir(): string
+    {
         return ServerFiles::panelDataDir() . '/ini_presets';
+    }
+
+    /** @return array<int, string> the folders this user may use: their own first, then the legacy one for root admins */
+    private function iniDirs(): array
+    {
+        $dirs = [$this->iniDir()];
+        $user = auth()->user();
+        if ($user !== null && method_exists($user, 'isRootAdmin') && $user->isRootAdmin()) {
+            $dirs[] = $this->legacyIniDir();
+        }
+
+        return array_values(array_unique($dirs));
     }
 
     /** @return array<int, string> */
     public function listIni(): array
     {
-        $dir = $this->iniDir();
         $presets = [];
-        foreach (is_dir($dir) ? (scandir($dir) ?: []) : [] as $file) {
-            if (is_file("{$dir}/{$file}") && str_ends_with($file, '.ini')) {
-                $presets[] = substr($file, 0, -4);
+        foreach ($this->iniDirs() as $dir) {
+            foreach (is_dir($dir) ? (scandir($dir) ?: []) : [] as $file) {
+                if (is_file("{$dir}/{$file}") && str_ends_with($file, '.ini')) {
+                    $presets[substr($file, 0, -4)] = true;
+                }
             }
         }
+        $presets = array_keys($presets);
         sort($presets, SORT_NATURAL | SORT_FLAG_CASE);
 
-        return $presets;
+        return array_map('strval', $presets);
     }
 
     public function saveIni(string $name, array $iniData, string $baseRaw = ''): string
     {
         $dir = $this->iniDir();
         if (! is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            @mkdir($dir, 0770, true);
         }
         $safe = Names::save($name);
         file_put_contents("{$dir}/{$safe}.ini", IniCodec::serialize($iniData, $baseRaw !== '' ? $baseRaw : Defaults::iniRaw()), LOCK_EX);
@@ -150,16 +175,25 @@ class PresetStore
 
     public function loadIniRaw(string $name): string
     {
-        $path = $this->iniDir() . '/' . Names::save($name) . '.ini';
+        foreach ($this->iniDirs() as $dir) {
+            $path = $dir . '/' . Names::save($name) . '.ini';
+            if (is_file($path)) {
+                return (string) file_get_contents($path);
+            }
+        }
 
-        return is_file($path) ? (string) file_get_contents($path) : '';
+        return '';
     }
 
     public function deleteIni(string $name): void
     {
-        $path = $this->iniDir() . '/' . Names::save($name) . '.ini';
-        if (is_file($path)) {
-            @unlink($path);
+        foreach ($this->iniDirs() as $dir) {
+            $path = $dir . '/' . Names::save($name) . '.ini';
+            if (is_file($path)) {
+                @unlink($path);
+
+                return;
+            }
         }
     }
 
@@ -176,7 +210,7 @@ class PresetStore
             return [];
         }
 
-        $key = 'zcm:other-inis:' . $user->id;
+        $key = 'zcm:other-inis:' . $user->id . ':' . $current->id;
         if ($refresh) {
             Cache::forget($key);
         }

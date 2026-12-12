@@ -117,7 +117,7 @@ class PzOverviewPage extends Page
         $out = [];
         $bootExists = in_array($this->eggSave, $this->saves, true);
         $out[] = $bootExists
-            ? ['ok' => true, 'title' => "The server boots \"{$this->eggSave}\"", 'detail' => 'Set by the SERVER_NAME variable on the Startup page.']
+            ? ['ok' => true, 'title' => "The server boots \"{$this->eggSave}\"", 'detail' => 'Set by the ' . \ZomboidConfigManager\Services\SaveRepository::serverNameVariable() . ' variable on the Startup page.']
             : ['ok' => false, 'title' => "The server boots \"{$this->eggSave}\", which has no config yet", 'detail' => 'Use "Make active" to copy the save you are editing into it, or create a save with that name.'];
 
         if ($this->save !== $this->eggSave && $bootExists) {

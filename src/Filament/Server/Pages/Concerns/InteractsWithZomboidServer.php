@@ -128,7 +128,7 @@ trait InteractsWithZomboidServer
             ->visible(fn () => $this->saves !== [])
             ->tooltip('Which world save these pages edit')
             ->modalHeading('Edit a different world save')
-            ->modalDescription(fn () => "The server boots the save named after its SERVER_NAME variable ({$this->eggSave}).")
+            ->modalDescription(fn () => 'The server boots the save named after its ' . \ZomboidConfigManager\Services\SaveRepository::serverNameVariable() . " variable ({$this->eggSave}).")
             ->modalSubmitActionLabel('Open')
             ->modalWidth('md')
             ->fillForm(fn () => ['save' => $this->save])

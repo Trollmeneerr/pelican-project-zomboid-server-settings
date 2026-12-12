@@ -26,12 +26,18 @@ class SaveRepository
         return $this->files->configDir($server);
     }
 
+    /** The egg variable that names the save the server boots (config: server_name_variable). */
+    public static function serverNameVariable(): string
+    {
+        return (string) (config('zomboid-config-manager.server_name_variable') ?: 'SERVER_NAME');
+    }
+
     /** The save the egg boots (SERVER_NAME variable), or "Pelican". */
     public function eggSaveName(Server $server): string
     {
         try {
             foreach ($server->variables ?? [] as $var) {
-                if (($var->env_variable ?? '') === 'SERVER_NAME') {
+                if (($var->env_variable ?? '') === self::serverNameVariable()) {
                     $val = trim((string) ($var->server_value ?? $var->default_value ?? ''));
                     if ($val !== '') {
                         return Names::save($val);
