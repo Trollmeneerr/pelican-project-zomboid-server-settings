@@ -13,6 +13,7 @@ use Filament\Tables\Table;
 use Throwable;
 use ZomboidConfigManager\Services\SaveRepository;
 use ZomboidConfigManager\Support\Access;
+use ZomboidConfigManager\Workshop\ModList;
 
 /**
  * Tab 2: the test queue. New mods wait here, can be tried on a separate test (staging) server, and join the
@@ -166,9 +167,9 @@ class TestModsTable extends ModsTableBase
                 unset($entry['status'], $entry['approved_at']);
                 $hmlMods[] = $entry;
             }
-            $hmlData = ['mods' => $hmlMods, 'extra_mod_ids' => $data['extra_mod_ids']];
+            // Only the test server's ini lists change: its own mod list file (if it manages mods) stays as it is.
             $hmlSave = app(SaveRepository::class)->eggSaveName($hml);
-            $this->modList()->applyToIni($hml, $hmlSave, $hmlData + ['homologation' => [], 'last_apply' => null]);
+            $this->modList()->writeIniLists($hml, $hmlSave, ModList::plan(['mods' => $hmlMods, 'extra_mod_ids' => $data['extra_mod_ids']]));
             app(DaemonServerRepository::class)->setServer($hml)->power('restart');
 
             $data['homologation']['last_test'] = [
@@ -191,19 +192,24 @@ class TestModsTable extends ModsTableBase
             return false;
         }
         try {
-            $hmlData = $this->modList()->load($hml);
-            $before = count($hmlData['mods']);
-            $hmlData['mods'] = array_values(array_filter($hmlData['mods'], fn ($e) => (string) $e['workshop_id'] !== $workshopId));
-            if (count($hmlData['mods']) !== $before) {
-                try {
-                    $this->modList()->applyToIni($hml, app(SaveRepository::class)->eggSaveName($hml), $hmlData);
-                } catch (Throwable) {
-                    // The test server never booted (no ini yet): its list is cleaned below anyway.
-                    $this->modList()->save($hml, $hmlData);
+            // Take the item out of the test server's ini lists (only those), then delete its files there.
+            $hmlSave = app(SaveRepository::class)->eggSaveName($hml);
+            try {
+                $lists = $this->modList()->readIni($hml, $hmlSave);
+                $data = $this->getData();
+                $entry = $data['mods'][$this->findIndex($workshopId) ?? -1] ?? null;
+                $drop = array_map('strtolower', $entry ? ModList::entryModIds($entry) : []);
+                if (in_array($workshopId, $lists['workshop_ids'], true)) {
+                    $this->modList()->writeIniLists($hml, $hmlSave, [
+                        'workshop_ids' => array_values(array_diff($lists['workshop_ids'], [$workshopId])),
+                        'mod_ids' => array_values(array_filter($lists['mod_ids'], fn ($id) => ! in_array(strtolower($id), $drop, true))),
+                    ]);
                 }
+            } catch (Throwable) {
+                // The test server never booted (no ini yet): nothing to take out.
             }
 
-            return $this->deleteModFiles($hml, $workshopId);
+            return $this->modList()->safeToDeleteFiles($hml, $hmlSave, $workshopId) && $this->deleteModFiles($hml, $workshopId);
         } catch (Throwable $e) {
             report($e);
 

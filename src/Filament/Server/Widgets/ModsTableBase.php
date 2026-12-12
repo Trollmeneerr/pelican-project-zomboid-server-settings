@@ -380,7 +380,14 @@ abstract class ModsTableBase extends TableWidget
                 }
                 unset($data['mods'][$index]);
                 $this->saveData($data);
-                $wiped = $this->deleteModFiles($this->server(), (string) $record['workshop_id']);
+                $workshopId = (string) $record['workshop_id'];
+                // Files of an item the server's config still loads stay until "Save to server" takes it out.
+                if (! $this->modList()->safeToDeleteFiles($this->server(), $this->save, $workshopId)) {
+                    Notification::make()->title('Removed from the list')->body('Its downloaded files were kept because the server config still loads this mod. Press "Save to server" so the server stops loading it.')->success()->send();
+
+                    return;
+                }
+                $wiped = $this->deleteModFiles($this->server(), $workshopId);
                 Notification::make()->title(static::t($wiped ? 'notifications.removed' : 'notifications.removed_files_kept'))->status($wiped ? 'success' : 'warning')->send();
             });
     }

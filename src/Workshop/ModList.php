@@ -125,6 +125,26 @@ class ModList
         return $plan;
     }
 
+    /**
+     * Writes only Mods=/WorkshopItems= of a save, without touching that server's own mod list file.
+     * Used for the test server, which may manage its own mods.
+     */
+    public function writeIniLists(Server $server, string $save, array $lists): void
+    {
+        $raw = $this->rawIni($server, $save);
+        $this->writeLists($server, $save, $lists, self::usesBackslashIds($raw));
+    }
+
+    /** Downloaded files may go only when the save no longer loads the item; unknown counts as "still loads". */
+    public function safeToDeleteFiles(Server $server, string $save, string $workshopId): bool
+    {
+        try {
+            return ! in_array($workshopId, $this->readIni($server, $save)['workshop_ids'], true);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /** The undo window is open while the last save has not been booted yet: after a boot the world has changed. */
     public function canUndoApply(Server $server, array $data): bool
     {

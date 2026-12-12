@@ -89,4 +89,20 @@ $fs->files['.cache/Saves/Multiplayer/B42/WorldDictionaryReadable.lua'] = "{ modI
 $world->forget($server, 'B42');
 assertTrue($world->victims($server, 'B42', $r['data']) === [], 'no false world warnings');
 
+// finding 10: writing a test server's ini lists leaves its own mod list file alone
+$hml = fakeServer(990002, 'HmlSave');
+$fs->files['.cache/Server/HmlSave.ini'] = "Mods=Own\nWorkshopItems=999\n";
+$fs->files['.zomboid-workshop.json'] = '{"mods":[{"workshop_id":"999","mod_ids":["Own"],"enabled":true}],"extra_mod_ids":[]}';
+$jsonBefore = $fs->files['.zomboid-workshop.json'];
+app(ModList::class)->writeIniLists($hml, 'HmlSave', ['workshop_ids' => ['1', '4'], 'mod_ids' => ['A', 'E']]);
+assertTrue(str_contains($fs->files['.cache/Server/HmlSave.ini'], 'Mods=A;E') && $fs->files['.zomboid-workshop.json'] === $jsonBefore, 'only the ini lists are written');
+
+// finding 7: files of an item the server still loads are not deleted
+$fs->files['.cache/Server/BTBZomb1.ini'] = "Mods=A\nWorkshopItems=1;4\n";
+assertTrue(app(ModList::class)->safeToDeleteFiles($server, 'BTBZomb1', '4') === false, 'still in WorkshopItems -> keep files');
+assertTrue(app(ModList::class)->safeToDeleteFiles($server, 'BTBZomb1', '7') === true, 'not loaded -> may delete');
+$fs->failReads = true;
+assertTrue(app(ModList::class)->safeToDeleteFiles($server, 'BTBZomb1', '7') === false, 'unknown -> keep files');
+$fs->failReads = false;
+
 echo "All ModListTest assertions passed.\n";
