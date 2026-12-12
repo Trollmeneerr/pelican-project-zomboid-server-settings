@@ -21,13 +21,23 @@ class FakeConsole implements ServerConsole
 
     public bool $running = true;
 
+    public bool $sendFails = false;
+
+    public bool $restartFails = false;
+
     public function send(Server $server, string $command): void
     {
+        if ($this->sendFails) {
+            throw new RuntimeException('server is offline');
+        }
         $this->commands[] = $command;
     }
 
     public function restart(Server $server): void
     {
+        if ($this->restartFails) {
+            throw new RuntimeException('node refused');
+        }
         $this->restarts++;
     }
 
@@ -56,8 +66,12 @@ class FakeChecker extends UpdateChecker
         return ['game' => ['outdated' => false, 'installed' => 100, 'latest' => 100], 'mods' => [], 'missing' => [], 'acf' => ['11' => 1000], 'degraded' => false, 'note' => 'Everything up to date.'];
     }
 
+    public int $calls = 0;
+
     public function check(Server $server, bool $fresh = false): array
     {
+        $this->calls++;
+
         return $this->result;
     }
 }
@@ -244,5 +258,40 @@ assertTrue($busy, '11: panel action reports busy');
 $lock->release();
 $flow->tick($server);
 assertTrue($state->read($server)['run']['phase'] === 'warning', '11: next tick runs normally');
+
+// 12. server stopped: no warning, no restart, and the next check waits its turn (finding 6)
+[$flow, $state, $server] = flow($t, $console, $checker, $notifier);
+$checker->result['game'] = ['outdated' => true, 'installed' => 100, 'latest' => 101];
+$console->running = false;
+$flow->tick($server);
+assertTrue($console->commands === [] && $console->restarts === 0 && $state->read($server)['run']['phase'] === 'idle', '12: stopped server is left alone');
+$t += 60; $flow->tick($server);
+assertTrue($checker->calls === 1, '12: check time was saved');
+
+// 13. console sends fail during the warning: no exception, state saved, restart still happens
+[$flow, $state, $server] = flow($t, $console, $checker, $notifier);
+$checker->result['game'] = ['outdated' => true, 'installed' => 100, 'latest' => 101];
+$console->sendFails = true;
+$flow->tick($server);
+assertTrue($state->read($server)['run']['phase'] === 'warning', '13: warning saved although the message failed');
+$t += 300; $flow->tick($server);
+assertTrue($console->restarts === 1 && $state->read($server)['run']['phase'] === 'verifying', '13: restarted');
+
+// 14. server stopped during the warning: the warning is called off
+[$flow, $state, $server] = flow($t, $console, $checker, $notifier);
+$checker->result['game'] = ['outdated' => true, 'installed' => 100, 'latest' => 101];
+$flow->tick($server);
+$console->running = false;
+$t += 300; $flow->tick($server);
+assertTrue($console->restarts === 0 && $state->read($server)['run']['phase'] === 'idle', '14: stopped during warning, no restart');
+
+// 15. the node refuses the restart: failed, one notification, no loop
+[$flow, $state, $server] = flow($t, $console, $checker, $notifier);
+$console->players = 0;
+$console->restartFails = true;
+$checker->result['game'] = ['outdated' => true, 'installed' => 100, 'latest' => 101];
+$flow->tick($server);
+$t += 60; $flow->tick($server);
+assertTrue($state->read($server)['run']['phase'] === 'failed' && count($notifier->sent) === 1, '15: refused restart fails once');
 
 echo "All RestartFlowTest assertions passed.\n";

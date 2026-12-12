@@ -4,7 +4,9 @@ namespace ZomboidConfigManager\Updates;
 
 use App\Models\Server;
 use Closure;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * One server's update cycle, advanced once a minute by the scheduler:
@@ -89,6 +91,9 @@ class RestartFlow
         if (in_array($st['run']['phase'] ?? 'idle', ['warning', 'verifying'], true)) {
             throw new RuntimeException('An update restart is already in progress.');
         }
+        if (! $this->console->isRunning($server)) {
+            throw new RuntimeException('The server is not running. Start it: with AUTO_UPDATE on it downloads mod updates while starting.');
+        }
 
         $result = $this->checker->check($server, true);
         $stale = array_values(array_unique(array_merge(array_column($result['mods'], 'id'), $result['missing'])));
@@ -128,6 +133,8 @@ class RestartFlow
             return $st;
         }
         $st['run']['next_check_at'] = $now + $st['settings']['check_minutes'] * 60;
+        // Saved first, so a failure further down cannot make every minute run a full check again.
+        $this->state->write($server, $st);
 
         $result = $this->checker->check($server);
         $st['last_check'] = $this->summary($result);
@@ -146,7 +153,8 @@ class RestartFlow
         $gameKnown = $game['installed'] !== null && $game['latest'] !== null;
         if ($st['settings']['game_auto'] && $game['outdated'] && $gameKnown
             && $now >= (int) ($st['run']['last_restart_at'] ?? 0) + self::MIN_GAP
-            && self::autoUpdateVariableOk($server)) {
+            && self::autoUpdateVariableOk($server)
+            && $this->console->isRunning($server)) {
             $st = $this->startWarning($server, $st, 'game', false, 'automatic', [
                 'stale_ids' => [],
                 'acf_before' => $result['acf'] ?? [],
@@ -185,6 +193,12 @@ class RestartFlow
     private function whileWarning(Server $server, array $st): array
     {
         $run = $st['run'];
+        if (! $this->console->isRunning($server)) {
+            // Stopped during the warning: nothing to restart, and it updates when it is started again.
+            $st['run'] = ['phase' => 'idle', 'next_check_at' => 0, 'last_restart_at' => $run['last_restart_at'] ?? 0];
+
+            return $st;
+        }
         if (! $run['manual'] && ! $st['settings']['game_auto']) {
             // Game auto-update was switched off during the warning: call the automatic restart off.
             $st['run'] = ['phase' => 'idle', 'next_check_at' => 0, 'last_restart_at' => $run['last_restart_at'] ?? 0];
@@ -212,9 +226,19 @@ class RestartFlow
                 ($this->sleep)(1);
             }
         }
-        $this->console->send($server, 'save');
+        try {
+            $this->console->send($server, 'save');
+        } catch (Throwable $e) {
+            Log::warning('zomboid-config-manager: save before update restart failed', ['server' => $server->id, 'error' => $e->getMessage()]);
+        }
         ($this->sleep)(5);
-        $this->console->restart($server);
+        try {
+            $this->console->restart($server);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->fail($server, $st, 'the node did not accept the restart command');
+        }
 
         $now = ($this->now)();
         $st['run']['phase'] = 'verifying';
@@ -294,9 +318,14 @@ class RestartFlow
         return $st;
     }
 
+    /** In-game message. A failure (server busy or just stopped) must not stop the update flow. */
     private function say(Server $server, string $text): void
     {
-        $this->console->send($server, 'servermsg "' . str_replace('"', "'", $text) . '"');
+        try {
+            $this->console->send($server, 'servermsg "' . str_replace('"', "'", $text) . '"');
+        } catch (Throwable $e) {
+            Log::warning('zomboid-config-manager: in-game message failed', ['server' => $server->id, 'error' => $e->getMessage()]);
+        }
     }
 
     private function summary(array $result): array
