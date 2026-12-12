@@ -93,8 +93,18 @@ class ModList
     {
         $ini = IniCodec::parse($raw);
         $split = fn (string $key): array => array_values(array_filter(array_map('trim', explode(';', (string) ($ini[$key] ?? ''))), fn ($v) => $v !== ''));
+        // Build 42 writes mod ids as "\ModId"; everything here works with the bare id.
+        $mods = array_values(array_unique(array_filter(array_map(fn ($id) => ltrim($id, '\\'), $split('Mods')), fn ($v) => $v !== '')));
 
-        return ['workshop_ids' => $split('WorkshopItems'), 'mod_ids' => $split('Mods')];
+        return ['workshop_ids' => $split('WorkshopItems'), 'mod_ids' => $mods];
+    }
+
+    /** True when the ini writes mod ids in the Build 42 form ("\ModId"), so writes keep that form. */
+    public static function usesBackslashIds(string $raw): bool
+    {
+        $mods = (string) (IniCodec::parse($raw)['Mods'] ?? '');
+
+        return str_starts_with(ltrim($mods), '\\') || str_contains($mods, ';\\');
     }
 
     /**
@@ -104,9 +114,10 @@ class ModList
      */
     public function applyToIni(Server $server, string $save, array $data): array
     {
-        $before = self::parseIniLists($this->rawIni($server, $save));
+        $raw = $this->rawIni($server, $save);
+        $before = self::parseIniLists($raw);
         $plan = self::plan($data);
-        $this->writeLists($server, $save, $plan);
+        $this->writeLists($server, $save, $plan, self::usesBackslashIds($raw));
 
         $data['last_apply'] = ['boot' => $this->bootMarker($server), 'save' => $save, 'ini' => $before];
         $this->save($server, $data);
@@ -129,12 +140,12 @@ class ModList
             throw new RuntimeException('There is no save to undo, or the server has restarted since.');
         }
         $target = (string) ($data['last_apply']['save'] ?? $save);
-        $this->rawIni($server, $target);
+        $raw = $this->rawIni($server, $target);
         $lists = [
             'workshop_ids' => array_map('strval', $data['last_apply']['ini']['workshop_ids'] ?? []),
             'mod_ids' => array_map('strval', $data['last_apply']['ini']['mod_ids'] ?? []),
         ];
-        $this->writeLists($server, $target, $lists);
+        $this->writeLists($server, $target, $lists, self::usesBackslashIds($raw));
 
         $data['last_apply'] = null;
         $this->save($server, $data);
@@ -277,11 +288,12 @@ class ModList
         return $raw;
     }
 
-    private function writeLists(Server $server, string $save, array $lists): void
+    private function writeLists(Server $server, string $save, array $lists, bool $backslash = false): void
     {
+        $mods = array_map(fn ($id) => ($backslash ? '\\' : '') . ltrim((string) $id, '\\'), $lists['mod_ids']);
         $this->saves->setIniKeys($server, $save, [
             'WorkshopItems' => implode(';', $lists['workshop_ids']),
-            'Mods' => implode(';', $lists['mod_ids']),
+            'Mods' => implode(';', $mods),
         ]);
     }
 }

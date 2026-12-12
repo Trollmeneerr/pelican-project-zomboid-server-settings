@@ -77,4 +77,16 @@ $world->forget($server, 'BTBZomb1');
 assertTrue($world->victims($server, 'BTBZomb1', $data) === ['Gone'], 'victims');
 assertTrue($world->entryModsInWorld($server, 'BTBZomb1', $data['mods'][3]) === ['E'], 'entry in world');
 
+// Build 42 writes Mods= ids with a leading backslash (review finding 9)
+$fs->files['.cache/Server/B42.ini'] = "Mods=\\ModA;\\ModB;\\Loose\nWorkshopItems=111;222\n";
+assertTrue(app(ModList::class)->readIni($server, 'B42') === ['workshop_ids' => ['111', '222'], 'mod_ids' => ['ModA', 'ModB', 'Loose']], 'backslashes stripped on read');
+$r = ModList::mergeFromIni(['mods' => [], 'extra_mod_ids' => []], app(ModList::class)->readIni($server, 'B42'), [], ['111' => ['ModA'], '222' => ['ModB']]);
+assertTrue($r['data']['mods'][0]['selected_mod_ids'] === ['ModA'] && $r['data']['mods'][1]['selected_mod_ids'] === ['ModB'] && $r['extras'] === ['Loose'], 'B42 import selects ids');
+$r['data']['mods'][] = ['workshop_id' => '333', 'mod_ids' => ['ModC'], 'enabled' => true];
+app(ModList::class)->applyToIni($server, 'B42', $r['data']);
+assertTrue(str_contains($fs->files['.cache/Server/B42.ini'], 'Mods=\\ModA;\\ModB;\\ModC;\\Loose'), 'written back in the backslash form: ' . $fs->files['.cache/Server/B42.ini']);
+$fs->files['.cache/Saves/Multiplayer/B42/WorldDictionaryReadable.lua'] = "{ modID = \"ModA\", }";
+$world->forget($server, 'B42');
+assertTrue($world->victims($server, 'B42', $r['data']) === [], 'no false world warnings');
+
 echo "All ModListTest assertions passed.\n";
