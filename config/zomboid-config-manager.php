@@ -13,6 +13,12 @@ return [
      */
     'config_dirs' => array_values(array_filter(array_map('trim', explode(',', (string) env('ZCM_CONFIG_DIRS', '.cache/Server,Zomboid/Server'))))),
 
+    /*
+     * Steam Web API key, only used to search the Workshop from the Zomboid Mods page. Set it in
+     * Admin → Plugins → Project Zomboid Server Settings, or as ZCM_STEAM_API_KEY in .env.
+     */
+    'steam_api_key' => env('ZCM_STEAM_API_KEY'),
+
     'map' => [
         // DeepZoom tiles for the map picker (pzmap2dzi output). When projectzomboidmap.com publishes a new
         // build, update the folder name here; the layout (layer{floor}_files/{level}/{col}_{row}.jpg) stays the same.

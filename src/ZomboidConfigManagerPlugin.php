@@ -2,16 +2,22 @@
 
 namespace ZomboidConfigManager;
 
+use App\Contracts\Plugins\HasPluginSettings;
+use App\Traits\EnvironmentWriterTrait;
 use Filament\Contracts\Plugin;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Panel;
 use ZomboidConfigManager\Filament\Server\Pages\PzOverviewPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzSandboxPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzServerSettingsPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzSpawnsPage;
 
-class ZomboidConfigManagerPlugin implements Plugin
+class ZomboidConfigManagerPlugin implements HasPluginSettings, Plugin
 {
-    public const VERSION = '3.0.0';
+    use EnvironmentWriterTrait;
+
+    public const VERSION = '3.2.0';
 
     public function getId(): string
     {
@@ -31,4 +37,32 @@ class ZomboidConfigManagerPlugin implements Plugin
     }
 
     public function boot(Panel $panel): void {}
+
+    public function getSettingsForm(): array
+    {
+        return [
+            TextInput::make('steam_api_key')
+                ->label('Steam Web API key')
+                ->password()
+                ->revealable()
+                ->placeholder(fn () => filled(config('zomboid-config-manager.steam_api_key')) ? 'A key is saved. Type a new one to replace it.' : null)
+                ->helperText('Only needed for searching the Workshop inside the panel. Get one at steamcommunity.com/dev/apikey.'),
+        ];
+    }
+
+    /** The saved key is never sent back to the browser. */
+    public function getSettingsFormData(): array
+    {
+        return ['steam_api_key' => ''];
+    }
+
+    public function saveSettings(array $data): void
+    {
+        $key = trim((string) ($data['steam_api_key'] ?? ''));
+        if ($key !== '') {
+            $this->writeToEnvironment(['ZCM_STEAM_API_KEY' => $key]);
+        }
+
+        Notification::make()->title('Settings saved')->success()->send();
+    }
 }
