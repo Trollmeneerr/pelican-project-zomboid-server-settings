@@ -171,7 +171,7 @@ return [
         'hml_saved' => 'Staging server configured',
         'hml_cleared' => 'Staging disabled — new mods go straight to the list again',
         'hml_starting' => ':server is starting…',
-        'hml_starting_body' => 'It takes a few minutes to come up (game and mods update on boot). It shuts itself down after 10 minutes with no players.',
+        'hml_starting_body' => 'It takes a few minutes to come up (game and mods update on boot).',
         'hml_start_failed' => 'Couldn\'t start the test server',
         'test_sent' => 'Test sent to :server',
         'test_sent_body' => ':count candidate(s) applied. The staging server is restarting — watch its console for the boot.',

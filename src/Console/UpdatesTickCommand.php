@@ -26,7 +26,7 @@ class UpdatesTickCommand extends Command
             $this->bindDryRun();
         }
 
-        $query = Server::query()->with(['egg', 'variables', 'node', 'user']);
+        $query = Server::query()->with(['egg', 'node', 'user']);
         if ($this->option('server')) {
             $query->whereKey((int) $this->option('server'));
         }

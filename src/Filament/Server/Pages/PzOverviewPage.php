@@ -142,7 +142,7 @@ class PzOverviewPage extends Page
             ['url' => PzSpawnsPage::getUrl(), 'icon' => 'tabler-map-pin', 'title' => 'Spawns & map', 'text' => 'Spawn towns, custom spawn pins on the map, modded maps.'],
         ];
         if ($url = $this->manageModsUrl()) {
-            $links[] = ['url' => $url, 'icon' => 'tabler-puzzle', 'title' => 'Manage mods', 'text' => 'Workshop items and load order (Mod Manager plugin).'];
+            $links[] = ['url' => $url, 'icon' => 'tabler-puzzle', 'title' => 'Zomboid Mods', 'text' => 'Workshop items, load order and updates.'];
         }
 
         return $links;

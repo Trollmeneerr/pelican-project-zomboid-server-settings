@@ -8,7 +8,6 @@ use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Route;
 use Livewire\Attributes\Locked;
 use Throwable;
 use ZomboidConfigManager\Services\SaveRepository;
@@ -201,12 +200,9 @@ trait InteractsWithZomboidServer
     public function manageModsUrl(): ?string
     {
         try {
-            if (Route::has('filament.server.pages.manage-mods')) {
-                return route('filament.server.pages.manage-mods', ['tenant' => $this->zServer()]);
-            }
+            return \ZomboidConfigManager\Filament\Server\Pages\PzModsPage::getUrl();
         } catch (Throwable) {
+            return null;
         }
-
-        return null;
     }
 }

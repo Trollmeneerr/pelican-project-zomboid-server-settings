@@ -8,10 +8,14 @@ use Filament\Contracts\Plugin;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Panel;
+use ZomboidConfigManager\Filament\Server\Pages\PzModsPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzOverviewPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzSandboxPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzServerSettingsPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzSpawnsPage;
+use ZomboidConfigManager\Filament\Server\Widgets\FindModsTable;
+use ZomboidConfigManager\Filament\Server\Widgets\ServerModsTable;
+use ZomboidConfigManager\Filament\Server\Widgets\TestModsTable;
 
 class ZomboidConfigManagerPlugin implements HasPluginSettings, Plugin
 {
@@ -29,10 +33,12 @@ class ZomboidConfigManagerPlugin implements HasPluginSettings, Plugin
         if ($panel->getId() === 'server') {
             $panel->pages([
                 PzOverviewPage::class,
+                PzModsPage::class,
                 PzServerSettingsPage::class,
                 PzSandboxPage::class,
                 PzSpawnsPage::class,
             ]);
+            $panel->widgets([FindModsTable::class, TestModsTable::class, ServerModsTable::class]);
         }
     }
 

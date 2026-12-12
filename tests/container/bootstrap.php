@@ -120,3 +120,11 @@ function fakeServer(int $id = 990001, string $saveName = 'BTBZomb1'): App\Models
 
     return $server;
 }
+
+/** Livewire::test() leaves a fake livewire.update request behind; plain mounts after it need a clean one. */
+function freshRequest(): void
+{
+    $request = Illuminate\Http\Request::create('/');
+    app()->instance('request', $request);
+    Illuminate\Support\Facades\Facade::clearResolvedInstance('request');
+}

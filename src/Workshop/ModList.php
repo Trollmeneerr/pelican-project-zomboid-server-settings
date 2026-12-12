@@ -20,7 +20,7 @@ class ModList
 {
     public const FILE = '.zomboid-workshop.json';
 
-    public function __construct(private ServerFiles $files, private SaveRepository $saves) {}
+    public function __construct(private ServerFiles $files, private SaveRepository $saves, private SteamWorkshop $steam) {}
 
     /** @return array{mods: array<int, array<string, mixed>>, extra_mod_ids: array<int, string>, homologation: array<string, mixed>, last_apply: ?array} */
     public function load(Server $server): array
@@ -195,6 +195,26 @@ class ModList
         $data['extra_mod_ids'] = $extras;
 
         return ['data' => $data, 'imported' => count($ini['workshop_ids']), 'extras' => $extras, 'disabled' => $disabled];
+    }
+
+    /**
+     * "Import current setup": the list merged with what $save's ini runs. Writes nothing; the caller saves.
+     * Throws when the ini cannot be read.
+     *
+     * @return array{data: array, imported: int, extras: array<int, string>, disabled: int}
+     */
+    public function importCurrent(Server $server, string $save, array $data): array
+    {
+        $ini = $this->readIni($server, $save);
+        $known = array_map(fn ($e) => (string) $e['workshop_id'], $data['mods'] ?? []);
+        $new = array_values(array_diff($ini['workshop_ids'], $known));
+        $details = $new === [] ? [] : $this->steam->details($new);
+        $disk = [];
+        foreach ($new as $id) {
+            $disk[$id] = $this->scanModIdsOnDisk($server, $id);
+        }
+
+        return self::mergeFromIni($data, $ini, $details, $disk);
     }
 
     /**
