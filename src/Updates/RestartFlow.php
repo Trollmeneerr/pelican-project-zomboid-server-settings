@@ -58,6 +58,12 @@ class RestartFlow
 
     public function tick(Server $server): void
     {
+        // Skip this minute when the panel is changing this server's state; the next tick picks it up.
+        $this->state->locked($server, fn () => $this->tickLocked($server), wait: false);
+    }
+
+    private function tickLocked(Server $server): void
+    {
         $st = $this->state->read($server);
         $st = match ($st['run']['phase'] ?? 'idle') {
             'warning' => $this->whileWarning($server, $st),
@@ -70,6 +76,11 @@ class RestartFlow
 
     /** "Update mods now": warns players, restarts so SteamCMD downloads the new versions, then checks they arrived. */
     public function updateModsNow(Server $server, string $by): string
+    {
+        return $this->state->locked($server, fn () => $this->updateModsNowLocked($server, $by));
+    }
+
+    private function updateModsNowLocked(Server $server, string $by): string
     {
         if (! self::autoUpdateVariableOk($server)) {
             throw new RuntimeException('Turn on the server\'s AUTO_UPDATE variable first: without it a restart does not download mod updates.');
@@ -101,11 +112,13 @@ class RestartFlow
     /** Leaves the failed state (after someone looked into it). */
     public function acknowledge(Server $server): void
     {
-        $st = $this->state->read($server);
-        if (($st['run']['phase'] ?? 'idle') === 'failed') {
-            $st['run'] = ['phase' => 'idle', 'next_check_at' => 0, 'last_restart_at' => $st['run']['last_restart_at'] ?? 0];
-            $this->state->write($server, $st);
-        }
+        $this->state->mutate($server, function (array $st) {
+            if (($st['run']['phase'] ?? 'idle') === 'failed') {
+                $st['run'] = ['phase' => 'idle', 'next_check_at' => 0, 'last_restart_at' => $st['run']['last_restart_at'] ?? 0];
+            }
+
+            return $st;
+        });
     }
 
     private function whileIdle(Server $server, array $st): array

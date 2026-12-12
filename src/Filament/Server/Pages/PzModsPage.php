@@ -247,15 +247,20 @@ class PzModsPage extends Page
             ])
             ->action(function (array $data) {
                 abort_unless($this->canWrite(), 403);
-                $state = app(UpdateState::class);
-                $st = $state->read($this->zServer());
-                $st['settings'] = [
-                    'game_auto' => (bool) ($data['game_auto'] ?? false),
-                    'warn_minutes' => (int) $data['warn_minutes'],
-                    'check_minutes' => (int) $data['check_minutes'],
-                ];
-                $state->write($this->zServer(), $st);
-                Notification::make()->title('Update settings saved')->success()->send();
+                try {
+                    app(UpdateState::class)->mutate($this->zServer(), function (array $st) use ($data) {
+                        $st['settings'] = [
+                            'game_auto' => (bool) ($data['game_auto'] ?? false),
+                            'warn_minutes' => (int) $data['warn_minutes'],
+                            'check_minutes' => (int) $data['check_minutes'],
+                        ];
+
+                        return $st;
+                    });
+                    Notification::make()->title('Update settings saved')->success()->send();
+                } catch (\RuntimeException $e) {
+                    Notification::make()->title('Settings not saved')->body($e->getMessage())->warning()->send();
+                }
             });
     }
 
@@ -268,10 +273,11 @@ class PzModsPage extends Page
             ->action(function () {
                 try {
                     $result = app(UpdateChecker::class)->check($this->zServer(), true);
-                    $state = app(UpdateState::class);
-                    $st = $state->read($this->zServer());
-                    $st['last_check'] = ['at' => time(), 'game' => $result['game'], 'mods' => $result['mods'], 'missing' => $result['missing'], 'degraded' => $result['degraded'], 'note' => $result['note']];
-                    $state->write($this->zServer(), $st);
+                    app(UpdateState::class)->mutate($this->zServer(), function (array $st) use ($result) {
+                        $st['last_check'] = ['at' => time(), 'game' => $result['game'], 'mods' => $result['mods'], 'missing' => $result['missing'], 'degraded' => $result['degraded'], 'note' => $result['note']];
+
+                        return $st;
+                    });
                     Notification::make()->title('Update check')->body($result['note'])->status($result['degraded'] ? 'warning' : 'success')->send();
                 } catch (Throwable $e) {
                     report($e);
@@ -336,8 +342,12 @@ class PzModsPage extends Page
             ->visible(fn () => $this->canWrite() && ($this->updateState()['run']['phase'] ?? 'idle') === 'failed')
             ->action(function () {
                 abort_unless($this->canWrite(), 403);
-                app(RestartFlow::class)->acknowledge($this->zServer());
-                Notification::make()->title('Cleared. Automatic checks continue.')->success()->send();
+                try {
+                    app(RestartFlow::class)->acknowledge($this->zServer());
+                    Notification::make()->title('Cleared. Automatic checks continue.')->success()->send();
+                } catch (\RuntimeException $e) {
+                    Notification::make()->title('Not cleared')->body($e->getMessage())->warning()->send();
+                }
             });
     }
 }

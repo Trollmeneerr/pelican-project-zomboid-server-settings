@@ -226,4 +226,23 @@ $state->write($server, $st);
 $st = $state->read($server);
 assertTrue($st['settings']['warn_minutes'] === 30 && $st['settings']['check_minutes'] === 1, 'clamped');
 
+// 11. a held lock (the panel is changing this server's state) makes the tick skip, and the panel waits its turn
+[$flow, $state, $server] = flow($t, $console, $checker, $notifier);
+$checker->result['game'] = ['outdated' => true, 'installed' => 100, 'latest' => 101];
+$lock = Illuminate\Support\Facades\Cache::lock(UpdateState::lockKey($server), 120);
+assertTrue($lock->get(), 'test holds the lock');
+$flow->tick($server);
+assertTrue($console->commands === [] && $console->restarts === 0 && $state->read($server)['run']['phase'] === 'idle', '11: tick skipped while locked');
+$state->lockWait = 1;
+$busy = false;
+try {
+    $flow->updateModsNow($server, 'tester');
+} catch (RuntimeException $e) {
+    $busy = str_contains($e->getMessage(), 'busy');
+}
+assertTrue($busy, '11: panel action reports busy');
+$lock->release();
+$flow->tick($server);
+assertTrue($state->read($server)['run']['phase'] === 'warning', '11: next tick runs normally');
+
 echo "All RestartFlowTest assertions passed.\n";
