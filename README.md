@@ -1,9 +1,36 @@
-# Zomboid Config Manager (Build 42) — v2.2.9
+# Project Zomboid Server Settings
 
-Pelican-native server plugin for managing **Project Zomboid Build 42** world saves in `.cache/Server/`.
+A Pelican plugin for **Project Zomboid (Build 42)** servers that lets you change your world settings from the panel. You don't need to edit config files.
 
-## Highlights
-- **Clipboard Link-to-Coords Interceptor (`v2.2.9`)**: Copying a map URL or clicking `projectzomboidmap.com`'s coordinate panel intercepts `navigator.clipboard.writeText` and `document.execCommand('copy')`, converts the link (`#XxYxZoomxZ` or `?XxY`) to `"X, Y"` in the clipboard, and locks the coordinates directly into the popup.
-- **Coordinate Locking & Typing-Safe Inputs (`v2.2.7`)**: Hovering the proxied map shows live coordinates; pressing `C` or middle-clicking locks coordinates into the popup without touching your clipboard or triggering live-typing Livewire round-trips (`wire:model` deferred inputs + `int|string` typing tolerance).
-- **Custom Spawn Regions & Pin Editing**: Create and edit `serverfile` custom spawn regions (`.cache/Server/*.lua`) and `file` map regions (`media/maps/.../spawnpoints.lua`), edit existing custom pins with `-- @pin` display labels, and manage multi-file spawnpoints cleanly across Easy & Expert modes.
-- **SPA-Safe Script Loading & Zomboid-Only Tab**: Loads `/zomboid-config/picker.js?v=2.2.9` cleanly across Filament `wire:navigate` transitions with `0..24000` Build 42 coordinate clamping and Zomboid-only server sidebar filtering.
+## What you can do
+
+- **Manage your worlds**: create, copy, delete and switch between world saves.
+- **Change server settings** such as the name, password, player limit and PvP. Use simple mode for the common settings or expert mode to see every setting.
+- **Customise sandbox rules** such as zombie count, loot, time and mod options. You can also set a starter kit that new players spawn with.
+- **Choose where players spawn**: pick towns, or drop your own spawn points on a built-in map.
+- **Use presets** to apply a ready-made setup in one click, or copy settings from another of your Zomboid servers.
+- **Save and restart** in one click.
+
+## Install
+
+You need admin access to your Pelican panel.
+
+### Option 1: Install from a link (easiest)
+
+1. In Pelican, open **Admin → Plugins**.
+2. Click **Import from URL** and paste this link:
+   ```
+   https://github.com/Trollmeneerr/pelican-project-zomboid-server-settings/archive/refs/heads/main.zip
+   ```
+3. Find the plugin in the list, click **Install**, then **Enable**.
+
+### Option 2: Install from a zip file
+
+1. On this GitHub page, click the green **Code** button and choose **Download ZIP**.
+2. In Pelican, open **Admin → Plugins** and click **Import from File**.
+3. Pick the zip you downloaded (no need to unzip it).
+4. Find the plugin in the list, click **Install**, then **Enable**.
+
+### Updating
+
+Use the same steps with the newest version. Your settings are kept.

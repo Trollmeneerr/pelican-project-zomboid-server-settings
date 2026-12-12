@@ -173,13 +173,13 @@ class ZomboidLuaSerializer
                         $posY = (int) ($pt['posY'] ?? 0);
                         $posZ = (int) ($pt['posZ'] ?? 0);
 
-                        if (!$hasWorldX && $posX >= 300) {
-                            $worldX = intdiv($posX, 300);
-                            $posX = $posX % 300;
+                        if (!$hasWorldX && $posX >= 256) {
+                            $worldX = intdiv($posX, 256);
+                            $posX = $posX % 256;
                         }
-                        if (!$hasWorldY && $posY >= 300) {
-                            $worldY = intdiv($posY, 300);
-                            $posY = $posY % 300;
+                        if (!$hasWorldY && $posY >= 256) {
+                            $worldY = intdiv($posY, 256);
+                            $posY = $posY % 256;
                         }
 
                         $points[] = [
@@ -213,13 +213,13 @@ class ZomboidLuaSerializer
                         $wy = (int) ($pt['worldY'] ?? 0);
                         $px = (int) ($pt['posX'] ?? 0);
                         $py = (int) ($pt['posY'] ?? 0);
-                        if (!array_key_exists('worldX', $pt) && $px >= 300) {
-                            $wx = intdiv($px, 300);
-                            $px = $px % 300;
+                        if (!array_key_exists('worldX', $pt) && $px >= 256) {
+                            $wx = intdiv($px, 256);
+                            $px = $px % 256;
                         }
-                        if (!array_key_exists('worldY', $pt) && $py >= 300) {
-                            $wy = intdiv($py, 300);
-                            $py = $py % 300;
+                        if (!array_key_exists('worldY', $pt) && $py >= 256) {
+                            $wy = intdiv($py, 256);
+                            $py = $py % 256;
                         }
                         $points[] = [
                             'name' => trim((string) ($dm[2] ?? '')),

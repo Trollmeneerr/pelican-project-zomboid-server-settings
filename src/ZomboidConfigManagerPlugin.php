@@ -4,11 +4,15 @@ namespace ZomboidConfigManager;
 
 use Filament\Contracts\Plugin;
 use Filament\Panel;
-use Illuminate\Support\Facades\View;
-use ZomboidConfigManager\Filament\Server\Pages\ZomboidConfigManagerPage;
+use ZomboidConfigManager\Filament\Server\Pages\PzOverviewPage;
+use ZomboidConfigManager\Filament\Server\Pages\PzSandboxPage;
+use ZomboidConfigManager\Filament\Server\Pages\PzServerSettingsPage;
+use ZomboidConfigManager\Filament\Server\Pages\PzSpawnsPage;
 
 class ZomboidConfigManagerPlugin implements Plugin
 {
+    public const VERSION = '3.0.0';
+
     public function getId(): string
     {
         return 'zomboid-config-manager';
@@ -16,17 +20,15 @@ class ZomboidConfigManagerPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
-        View::addNamespace('zomboid-config-manager', __DIR__ . '/../resources/views');
-
         if ($panel->getId() === 'server') {
             $panel->pages([
-                ZomboidConfigManagerPage::class,
+                PzOverviewPage::class,
+                PzServerSettingsPage::class,
+                PzSandboxPage::class,
+                PzSpawnsPage::class,
             ]);
         }
     }
 
-    public function boot(Panel $panel): void
-    {
-        View::addNamespace('zomboid-config-manager', __DIR__ . '/../resources/views');
-    }
+    public function boot(Panel $panel): void {}
 }
