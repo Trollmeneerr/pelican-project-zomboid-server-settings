@@ -70,6 +70,7 @@ assertTrue(app(ModList::class)->scanModIdsOnDisk($server, '5') === ['M'], 'scan 
 
 // world guard: unknown world is null (not "none"); known world reports what a save would drop
 $world = app(ZomboidConfigManager\Workshop\WorldMods::class);
+$world->forget($server, 'BTBZomb1');
 assertTrue($world->victims($server, 'BTBZomb1', $data) === null, 'unknown world -> null');
 $fs->files['.cache/Saves/Multiplayer/BTBZomb1/WorldDictionaryReadable.lua'] = "{ modID = \"pz-vanilla\", }\n{ modID = \"E\", }\n{ modID = \"Gone\", }";
 $world->forget($server, 'BTBZomb1');
