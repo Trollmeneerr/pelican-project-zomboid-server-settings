@@ -260,11 +260,7 @@ class ModList
     public function bootMarker(Server $server): ?string
     {
         $dir = ServerFiles::besideConfigDir($this->files->configDir($server), 'Logs');
-        $names = array_column($this->files->tryList($server, $dir) ?? [], 'name');
-        $logs = array_values(array_filter($names, fn ($n) => is_string($n) && str_ends_with($n, 'DebugLog-server.txt')));
-        rsort($logs);
-
-        return $logs[0] ?? null;
+        return \ZomboidConfigManager\Support\ServerLogs::newest(array_column($this->files->tryList($server, $dir) ?? [], 'name'));
     }
 
     private function rawIni(Server $server, string $save): string

@@ -59,10 +59,6 @@ class PelicanConsole implements ServerConsole
 
     private function newestLog(Server $server, string $dir): ?string
     {
-        $names = array_column($this->files->list($server, $dir, true), 'name');
-        $logs = array_values(array_filter($names, fn ($n) => is_string($n) && str_ends_with($n, 'DebugLog-server.txt')));
-        rsort($logs);
-
-        return $logs[0] ?? null;
+        return \ZomboidConfigManager\Support\ServerLogs::newest(array_column($this->files->list($server, $dir, true), 'name'));
     }
 }
