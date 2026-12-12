@@ -70,9 +70,28 @@ abstract class ModsTableBase extends TableWidget
         return app(WorldMods::class)->entryModsInWorld($this->server(), $this->save, $record);
     }
 
+    /** Set when the mod list could not be read: the tables show it and refuse every change. */
+    protected ?string $readError = null;
+
     protected function getData(): array
     {
-        return $this->data ??= $this->modList()->load($this->server());
+        if ($this->data === null) {
+            try {
+                $this->data = $this->modList()->load($this->server());
+                $this->readError = null;
+            } catch (Throwable $e) {
+                $this->readError = 'The mod list could not be read from the game server, so nothing can be changed right now. ' . $e->getMessage();
+                $this->data = ['mods' => [], 'extra_mod_ids' => [], 'homologation' => [], 'last_apply' => null, 'unreadable' => true];
+            }
+        }
+
+        return $this->data;
+    }
+
+    /** Writes need a readable list: saving after a failed read would replace the real one. */
+    protected function canWrite(): bool
+    {
+        return $this->can(['file.create', 'file.update']) && empty($this->getData()['unreadable']);
     }
 
     protected function saveData(array $data): void

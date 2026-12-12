@@ -25,7 +25,12 @@ class ModList
     /** @return array{mods: array<int, array<string, mixed>>, extra_mod_ids: array<int, string>, homologation: array<string, mixed>, last_apply: ?array} */
     public function load(Server $server): array
     {
-        $data = json_decode($this->files->read($server, self::FILE), true);
+        // Unreadable (node down) throws: an empty list here would be saved over the real one by the next change.
+        $raw = $this->files->readStrict($server, self::FILE);
+        $data = $raw === null ? null : json_decode($raw, true);
+        if ($raw !== null && trim($raw) !== '' && ! is_array($data)) {
+            throw new RuntimeException('The mod list file (' . self::FILE . ') is damaged, so nothing was changed. Fix or delete it, then reload.');
+        }
 
         return [
             'mods' => array_values(is_array($data['mods'] ?? null) ? $data['mods'] : []),
@@ -37,7 +42,7 @@ class ModList
 
     public function exists(Server $server): bool
     {
-        return $this->files->read($server, self::FILE) !== '';
+        return $this->files->readStrict($server, self::FILE) !== null;
     }
 
     public function save(Server $server, array $data): void

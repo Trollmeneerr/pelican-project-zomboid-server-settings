@@ -32,9 +32,11 @@ class FindModsTable extends ModsTableBase
 
     public function table(Table $table): Table
     {
+        $this->getData();
+
         return $table
             ->heading('1 · ' . static::t('sections.find'))
-            ->description(static::hasKey() ? static::t('sections.find_desc') : static::t('notifications.search_needs_key') . ' "Add by URL/ID" and "Import collection" work without it.')
+            ->description(fn () => $this->readError ?? (static::hasKey() ? static::t('sections.find_desc') : static::t('notifications.search_needs_key') . ' "Add by URL/ID" and "Import collection" work without it.'))
             ->records(function (?string $search, int $page, ?array $filters = null) {
                 if (! static::hasKey()) {
                     return new LengthAwarePaginator([], 0, 10, $page);

@@ -25,9 +25,11 @@ class TestModsTable extends ModsTableBase
     {
         $hml = $this->hmlServer();
 
+        $this->getData();
+
         return $table
             ->heading('2 · ' . static::t('sections.test'))
-            ->description($hml !== null ? static::t('queue.hml_configured', ['server' => $hml->name]) : static::t('queue.hml_missing'))
+            ->description(fn () => $this->readError ?? ($hml !== null ? static::t('queue.hml_configured', ['server' => $hml->name]) : static::t('queue.hml_missing')))
             ->records(function (?string $search) {
                 $mods = static::filterBySearch($this->candidates(), $search);
                 foreach ($mods as $index => $entry) {

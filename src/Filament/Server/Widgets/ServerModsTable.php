@@ -55,9 +55,11 @@ class ServerModsTable extends ModsTableBase
         $extrasNote = $extras > 0 ? ' · ' . static::t('badges.loose') . ': ' . $extras : '';
         $savingTo = $this->save !== '' ? " Saving writes to the save \"{$this->save}\"." : '';
 
+        $this->getData();
+
         return $table
             ->heading('3 · ' . static::t('sections.deployed'))
-            ->description(static::t('sections.deployed_desc') . $extrasNote . $savingTo)
+            ->description(fn () => $this->readError ?? (static::t('sections.deployed_desc') . $extrasNote . $savingTo))
             ->records(function (?string $search) {
                 $mods = static::filterBySearch($this->activeMods(), $search);
                 $world = app(WorldMods::class);

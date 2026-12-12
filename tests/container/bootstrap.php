@@ -41,6 +41,18 @@ class FakeServerFiles extends ZomboidConfigManager\Support\ServerFiles
     /** @var list<string> */
     public array $writes = [];
 
+    /** When true every read fails like a node that does not answer (not like a missing file). */
+    public bool $failReads = false;
+
+    public function readStrict(App\Models\Server $server, string $path): ?string
+    {
+        if ($this->failReads) {
+            throw new RuntimeException('node did not answer');
+        }
+
+        return $this->files[ltrim($path, '/')] ?? null;
+    }
+
     public function list(App\Models\Server $server, string $dir, bool $fresh = false): array
     {
         $dir = trim($dir, '/');
@@ -66,6 +78,10 @@ class FakeServerFiles extends ZomboidConfigManager\Support\ServerFiles
 
     public function read(App\Models\Server $server, string $path): string
     {
+        if ($this->failReads) {
+            return '';
+        }
+
         return $this->files[ltrim($path, '/')] ?? '';
     }
 

@@ -142,4 +142,19 @@ try {
 }
 assertTrue(count($files->writes) === $writesAfterImport, 'subuser wrote nothing');
 
+// node stops answering: the tables say so and refuse every change (review finding 1)
+freshRequest();
+$files->failReads = true;
+$writesBefore = count($files->writes);
+$t = Livewire::test(ServerModsTable::class, ['save' => $save]);
+assertTrue(str_contains((string) $t->html(), 'could not be read'), 'unreadable list is shown as an error');
+$blocked = false;
+try {
+    (fn () => $this->saveData(['mods' => [], 'extra_mod_ids' => []]))->call($t->instance());
+} catch (Throwable) {
+    $blocked = true;
+}
+assertTrue($blocked && count($files->writes) === $writesBefore, 'no save while the list is unreadable');
+$files->failReads = false;
+
 echo "All RenderModsTest assertions passed.\n";

@@ -104,7 +104,15 @@ class PzModsPage extends Page
 
     protected function listData(): array
     {
-        return $this->listData ??= app(ModList::class)->load($this->zServer());
+        if ($this->listData === null) {
+            try {
+                $this->listData = app(ModList::class)->load($this->zServer());
+            } catch (Throwable) {
+                $this->listData = ['mods' => [], 'extra_mod_ids' => [], 'homologation' => [], 'last_apply' => null];
+            }
+        }
+
+        return $this->listData;
     }
 
     #[On('zcm-mods-updated')]
