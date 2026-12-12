@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/bootstrap.php';
+
+use ZomboidConfigManager\Workshop\ModList;
+
+$fs = fakeFiles();
+$server = fakeServer();
+
+// plan: candidates and disabled entries skipped, order kept, extra ids appended, unique
+$data = ['mods' => [
+    ['workshop_id' => '1', 'mod_ids' => ['A', 'B'], 'selected_mod_ids' => ['A'], 'enabled' => true],
+    ['workshop_id' => '2', 'mod_ids' => ['C'], 'enabled' => false],
+    ['workshop_id' => '3', 'mod_ids' => ['D'], 'enabled' => true, 'status' => 'candidate'],
+    ['workshop_id' => '4', 'mod_ids' => ['A', 'E'], 'enabled' => true],
+], 'extra_mod_ids' => ['X']];
+assertTrue(ModList::plan($data) === ['workshop_ids' => ['1', '4'], 'mod_ids' => ['A', 'E', 'X']], 'plan');
+
+// applyToIni writes only Mods=/WorkshopItems= into the chosen save and keeps other keys
+$fs->files['.cache/Server/BTBZomb1.ini'] = "PVP=true\nMods=old\nWorkshopItems=9\n";
+$fs->files['.cache/Server/btbtest.ini'] = "Mods=keep\n";
+app(ModList::class)->applyToIni($server, 'BTBZomb1', $data);
+$ini = $fs->files['.cache/Server/BTBZomb1.ini'];
+assertTrue(str_contains($ini, 'Mods=A;E;X') && str_contains($ini, 'WorkshopItems=1;4') && str_contains($ini, 'PVP=true'), 'writes chosen save: ' . $ini);
+assertTrue($fs->files['.cache/Server/btbtest.ini'] === "Mods=keep\n", 'other save untouched');
+assertTrue(json_decode($fs->files['.zomboid-workshop.json'], true)['last_apply']['ini']['mod_ids'] === ['old'], 'undo snapshot');
+
+// readIni of the chosen save
+assertTrue(app(ModList::class)->readIni($server, 'BTBZomb1') === ['workshop_ids' => ['1', '4'], 'mod_ids' => ['A', 'E', 'X']], 'readIni');
+
+// empty ini refuses and writes nothing (Review Focus 1)
+$fs->files['.cache/Server/Empty.ini'] = '';
+$before = $fs->writes;
+try {
+    app(ModList::class)->applyToIni($server, 'Empty', $data);
+    assertTrue(false, 'empty ini must throw');
+} catch (RuntimeException) {
+}
+assertTrue($fs->files['.cache/Server/Empty.ini'] === '' && $fs->writes === $before, 'nothing written for empty ini');
+try {
+    app(ModList::class)->readIni($server, 'Missing');
+    assertTrue(false, 'missing ini must throw');
+} catch (RuntimeException) {
+}
+
+// undo restores the ini of the save that was written, then the window closes
+$loaded = app(ModList::class)->load($server);
+assertTrue(app(ModList::class)->canUndoApply($server, $loaded), 'undo window open (no boot since)');
+app(ModList::class)->undoApply($server, 'BTBZomb1', $loaded);
+assertTrue(str_contains($fs->files['.cache/Server/BTBZomb1.ini'], 'Mods=old') && str_contains($fs->files['.cache/Server/BTBZomb1.ini'], 'WorkshopItems=9'), 'undo restored');
+assertTrue(! app(ModList::class)->canUndoApply($server, app(ModList::class)->load($server)), 'undo window closed');
+
+// mergeFromIni: ini items become active in ini order, unknown list items disabled, unclaimed ids kept as extras
+$r = ModList::mergeFromIni(
+    ['mods' => [['workshop_id' => '7', 'mod_ids' => ['Z'], 'enabled' => true]], 'extra_mod_ids' => []],
+    ['workshop_ids' => ['5'], 'mod_ids' => ['M', 'Lone']],
+    ['5' => ['title' => 'Five', 'description' => 'Mod ID: M']],
+    ['5' => []]
+);
+assertTrue($r['data']['mods'][0]['workshop_id'] === '5' && $r['data']['mods'][0]['selected_mod_ids'] === ['M'] && $r['data']['mods'][0]['title'] === 'Five', 'imported');
+assertTrue($r['data']['mods'][1]['enabled'] === false && $r['disabled'] === 1, 'disabled leftover');
+assertTrue($r['extras'] === ['Lone'] && $r['data']['extra_mod_ids'] === ['Lone'] && $r['imported'] === 1, 'extras');
+
+// scanModIdsOnDisk reads mod.info in the B42 layout
+$fs->files['steamapps/workshop/content/108600/5/mods/Five/42/mod.info'] = "name=Five\nid=M\n";
+$fs->files['steamapps/workshop/content/108600/5/mods/Five/mod.info'] = "id=M\n";
+assertTrue(app(ModList::class)->scanModIdsOnDisk($server, '5') === ['M'], 'scan disk ids');
+
+// world guard: unknown world is null (not "none"); known world reports what a save would drop
+$world = app(ZomboidConfigManager\Workshop\WorldMods::class);
+assertTrue($world->victims($server, 'BTBZomb1', $data) === null, 'unknown world -> null');
+$fs->files['.cache/Saves/Multiplayer/BTBZomb1/WorldDictionaryReadable.lua'] = "{ modID = \"pz-vanilla\", }\n{ modID = \"E\", }\n{ modID = \"Gone\", }";
+$world->forget($server, 'BTBZomb1');
+assertTrue($world->victims($server, 'BTBZomb1', $data) === ['Gone'], 'victims');
+assertTrue($world->entryModsInWorld($server, 'BTBZomb1', $data['mods'][3]) === ['E'], 'entry in world');
+
+echo "All ModListTest assertions passed.\n";
