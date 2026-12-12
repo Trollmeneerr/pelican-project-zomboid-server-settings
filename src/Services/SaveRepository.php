@@ -344,7 +344,8 @@ class SaveRepository
     {
         $dir = $this->configDir($server);
         $path = $dir . '/' . Names::save($save) . '.ini';
-        $diskRaw = $this->files->read($server, $path);
+        // A missing ini may be created; an unreadable one must not be replaced by a file with only these keys.
+        $diskRaw = $this->files->readStrict($server, $path) ?? '';
         $data = array_merge(IniCodec::parse($diskRaw), array_map([IniCodec::class, 'scalar'], $values));
         if ($diskRaw !== '' && $data === IniCodec::parse($diskRaw)) {
             return;

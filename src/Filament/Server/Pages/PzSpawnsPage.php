@@ -52,7 +52,7 @@ class PzSpawnsPage extends Page implements HasForms
 
     protected static ?string $slug = 'zomboid-spawns';
 
-    protected static ?int $navigationSort = 53;
+    protected static ?int $navigationSort = 54;
 
     protected static string|BackedEnum|null $navigationIcon = 'tabler-map-pin';
 

@@ -46,7 +46,7 @@ class PzSandboxPage extends Page implements HasForms
 
     protected static ?string $slug = 'zomboid-sandbox';
 
-    protected static ?int $navigationSort = 52;
+    protected static ?int $navigationSort = 53;
 
     protected static string|BackedEnum|null $navigationIcon = 'tabler-skull';
 

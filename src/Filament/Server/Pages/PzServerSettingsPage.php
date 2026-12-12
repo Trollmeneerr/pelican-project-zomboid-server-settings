@@ -44,7 +44,7 @@ class PzServerSettingsPage extends Page implements HasForms
 
     protected static ?string $slug = 'zomboid-server-settings';
 
-    protected static ?int $navigationSort = 51;
+    protected static ?int $navigationSort = 52;
 
     protected static string|BackedEnum|null $navigationIcon = 'tabler-server-cog';
 

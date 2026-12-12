@@ -87,6 +87,24 @@ class ServerFiles
     }
 
     /**
+     * Like read(), but tells a missing file (null) apart from a node that did not answer or refused (throws).
+     * Use it wherever "empty" would lead to writing over something that exists.
+     */
+    public function readStrict(Server $server, string $path): ?string
+    {
+        try {
+            $content = $this->repo($server)->getContent($path);
+        } catch (\Illuminate\Contracts\Filesystem\FileNotFoundException) {
+            return null;
+        } catch (Throwable $e) {
+            throw new \RuntimeException("Could not read {$path} from the game server node, so nothing was changed.", 0, $e);
+        }
+        $this->contents[$server->uuid . '|' . $path] = $content;
+
+        return $content;
+    }
+
+    /**
      * Reads several files at once (one concurrent batch of Wings requests instead of one round trip each).
      * Anything that fails in the batch, or a node whose identity does not check out, falls back to read().
      *
