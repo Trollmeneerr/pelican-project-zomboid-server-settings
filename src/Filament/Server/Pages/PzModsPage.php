@@ -236,7 +236,7 @@ class PzModsPage extends Page
         return Action::make('updateSettings')
             ->label('Update settings')
             ->icon('tabler-settings')
-            ->visible(fn () => $this->canWrite())
+            ->visible(fn () => $this->canChangeUpdates())
             ->fillForm(fn () => $this->updateState()['settings'])
             ->schema([
                 Toggle::make('game_auto')
@@ -245,23 +245,37 @@ class PzModsPage extends Page
                 Select::make('warn_minutes')->label('Warning before the restart')->options([1 => '1 minute', 2 => '2 minutes', 5 => '5 minutes', 10 => '10 minutes', 15 => '15 minutes', 30 => '30 minutes'])->required()->native(false),
                 Select::make('check_minutes')->label('Check for updates every')->options([1 => '1 minute', 5 => '5 minutes', 10 => '10 minutes', 15 => '15 minutes', 30 => '30 minutes', 60 => '60 minutes'])->required()->native(false),
             ])
-            ->action(function (array $data) {
-                abort_unless($this->canWrite(), 403);
-                try {
-                    app(UpdateState::class)->mutate($this->zServer(), function (array $st) use ($data) {
-                        $st['settings'] = [
-                            'game_auto' => (bool) ($data['game_auto'] ?? false),
-                            'warn_minutes' => (int) $data['warn_minutes'],
-                            'check_minutes' => (int) $data['check_minutes'],
-                        ];
+            ->action(fn (array $data) => $this->saveUpdateSettings($data));
+    }
 
-                        return $st;
-                    });
-                    Notification::make()->title('Update settings saved')->success()->send();
-                } catch (\RuntimeException $e) {
-                    Notification::make()->title('Settings not saved')->body($e->getMessage())->warning()->send();
-                }
+    /** Automatic game updates restart the server, so changing them needs the restart permission too. */
+    protected function canChangeUpdates(): bool
+    {
+        return $this->canWrite() && $this->canRestart();
+    }
+
+    protected function canCheckNow(): bool
+    {
+        return $this->canWrite();
+    }
+
+    protected function saveUpdateSettings(array $data): void
+    {
+        abort_unless($this->canChangeUpdates(), 403);
+        try {
+            app(UpdateState::class)->mutate($this->zServer(), function (array $st) use ($data) {
+                $st['settings'] = [
+                    'game_auto' => (bool) ($data['game_auto'] ?? false),
+                    'warn_minutes' => (int) ($data['warn_minutes'] ?? 5),
+                    'check_minutes' => (int) ($data['check_minutes'] ?? 5),
+                ];
+
+                return $st;
             });
+            Notification::make()->title('Update settings saved')->success()->send();
+        } catch (\RuntimeException $e) {
+            Notification::make()->title('Settings not saved')->body($e->getMessage())->warning()->send();
+        }
     }
 
     protected function checkNowAction(): Action
@@ -270,7 +284,9 @@ class PzModsPage extends Page
             ->label('Check now')
             ->icon('tabler-zoom-check')
             ->color('gray')
+            ->visible(fn () => $this->canCheckNow())
             ->action(function () {
+                abort_unless($this->canCheckNow(), 403);
                 try {
                     $result = app(UpdateChecker::class)->check($this->zServer(), true);
                     app(UpdateState::class)->mutate($this->zServer(), function (array $st) use ($result) {
@@ -339,9 +355,9 @@ class PzModsPage extends Page
             ->label('Clear the stopped state')
             ->icon('tabler-circle-check')
             ->color('gray')
-            ->visible(fn () => $this->canWrite() && ($this->updateState()['run']['phase'] ?? 'idle') === 'failed')
+            ->visible(fn () => $this->canChangeUpdates() && ($this->updateState()['run']['phase'] ?? 'idle') === 'failed')
             ->action(function () {
-                abort_unless($this->canWrite(), 403);
+                abort_unless($this->canChangeUpdates(), 403);
                 try {
                     app(RestartFlow::class)->acknowledge($this->zServer());
                     Notification::make()->title('Cleared. Automatic checks continue.')->success()->send();

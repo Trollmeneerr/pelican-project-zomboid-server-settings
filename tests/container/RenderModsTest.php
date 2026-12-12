@@ -136,6 +136,28 @@ try {
     assertTrue($direct, 'apply refused server-side');
     $updateNow = $widget->getTable()->getAction('update_mods_now');
     assertTrue($updateNow !== null && ! $updateNow->isVisible(), 'update mods now hidden');
+    // file permissions but no control.restart: may edit the mod list, may not schedule restarts (finding 5)
+    DB::table('subusers')->where('user_id', $sub->id)->update(['permissions' => json_encode(['file.read-content', 'file.create', 'file.update'])]);
+    auth()->setUser($sub->fresh());
+    freshRequest();
+    $p = Livewire::test(PzModsPage::class)->set('activeTab', 'updates');
+    $page = $p->instance();
+    assertTrue((fn () => $this->canChangeUpdates())->call($page) === false, 'update settings and clear hidden without control.restart');
+    assertTrue((fn () => $this->canCheckNow())->call($page) === true, 'check now allowed with file permissions');
+    $refused = false;
+    try {
+        (fn () => $this->saveUpdateSettings(['game_auto' => true, 'warn_minutes' => 5, 'check_minutes' => 5]))->call($page);
+    } catch (Symfony\Component\HttpKernel\Exception\HttpException $e) {
+        $refused = $e->getStatusCode() === 403;
+    }
+    assertTrue($refused, 'game_auto refused server-side without control.restart');
+
+    // read-only: cannot even run "Check now"
+    DB::table('subusers')->where('user_id', $sub->id)->update(['permissions' => json_encode(['file.read-content'])]);
+    auth()->setUser($sub->fresh());
+    freshRequest();
+    $page = Livewire::test(PzModsPage::class)->set('activeTab', 'updates')->instance();
+    assertTrue((fn () => $this->canCheckNow())->call($page) === false, 'check now hidden for read-only');
 } finally {
     DB::rollBack();
     auth()->setUser($root);
