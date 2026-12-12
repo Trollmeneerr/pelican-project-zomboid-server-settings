@@ -3,7 +3,10 @@
 namespace ZomboidConfigManager\Filament\Server\Pages;
 
 use App\Facades\Activity;
+use App\Models\EggVariable;
+use App\Models\Server;
 use App\Models\ServerVariable;
+use App\Models\User;
 use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -19,6 +22,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\On;
 use Throwable;
 use ZomboidConfigManager\Filament\Server\Pages\Concerns\InteractsWithZomboidServer;
@@ -268,11 +272,28 @@ class PzModsPage extends Page
             });
     }
 
-    protected function canSetAutoUpdate(): bool
+    /**
+     * Root admins may always switch AUTO_UPDATE on. The owner only when the egg lets users see and edit the
+     * variable (an admin can lock it), and nobody when the egg's own rules would reject "1".
+     */
+    public static function mayEnableAutoUpdate(?User $user, Server $server, ?EggVariable $variable): bool
     {
-        $user = auth()->user();
+        if ($user === null || $variable === null) {
+            return false;
+        }
+        $isRoot = $user->exists && $user->isRootAdmin();
+        $isOwner = (int) $server->owner_id === (int) $user->id;
+        if (! $isRoot && ! ($isOwner && $variable->user_editable && $variable->user_viewable)) {
+            return false;
+        }
+        $rules = $variable->rules ?? [];
 
-        return $user !== null && ($user->isRootAdmin() || (int) $this->zServer()->owner_id === (int) $user->id);
+        return ! Validator::make(['variable_value' => '1'], ['variable_value' => $rules])->fails();
+    }
+
+    protected function autoUpdateVariable(): ?EggVariable
+    {
+        return $this->zServer()->variables()->where('env_variable', 'AUTO_UPDATE')->first();
     }
 
     protected function enableAutoUpdateAction(): Action
@@ -281,18 +302,13 @@ class PzModsPage extends Page
             ->label('Turn on AUTO_UPDATE')
             ->icon('tabler-toggle-right')
             ->color('warning')
-            ->visible(fn () => $this->canSetAutoUpdate() && ! RestartFlow::autoUpdateVariableOk($this->zServer()))
+            ->visible(fn () => ! RestartFlow::autoUpdateVariableOk($this->zServer()) && static::mayEnableAutoUpdate(auth()->user(), $this->zServer(), $this->autoUpdateVariable()))
             ->requiresConfirmation()
             ->modalDescription('Sets the AUTO_UPDATE startup variable to 1, so every start or restart lets SteamCMD download game and mod updates.')
             ->action(function () {
-                abort_unless($this->canSetAutoUpdate(), 403);
                 $server = $this->zServer();
-                $variable = $server->variables()->where('env_variable', 'AUTO_UPDATE')->first();
-                if (! $variable) {
-                    Notification::make()->title('This egg has no AUTO_UPDATE variable')->danger()->send();
-
-                    return;
-                }
+                $variable = $this->autoUpdateVariable();
+                abort_unless(static::mayEnableAutoUpdate(auth()->user(), $server, $variable), 403);
                 $old = $variable->server_value;
                 DB::transaction(function () use ($server, $variable, $old) {
                     ServerVariable::query()->updateOrCreate(['server_id' => $server->id, 'variable_id' => $variable->id], ['variable_value' => '1']);
