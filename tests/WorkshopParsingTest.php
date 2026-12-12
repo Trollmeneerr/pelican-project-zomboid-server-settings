@@ -28,4 +28,11 @@ $acf = '"AppWorkshop" { "WorkshopItemsInstalled" { "2142622992" { "size" "1" "ti
 assertTrue(SteamManifests::parseWorkshopTimes($acf) === ['2142622992' => 1785664447, '2503622437' => 1797059912], 'only the Installed block');
 assertTrue(SteamManifests::parseWorkshopTimes('"AppWorkshop" { "WorkshopItemsInstalled" { "1" {') === [], 'unbalanced -> empty');
 
+// Build 42 servers usually run the "unstable" beta branch (review finding 4)
+$beta = '"AppState" { "buildid" "26486687" "UserConfig" { "language" "english" "BetaKey" "unstable" } "MountedConfig" { "language" "english" "BetaKey" "unstable" } }';
+assertTrue(SteamManifests::parseBranch($beta) === 'unstable', 'beta branch');
+assertTrue(SteamManifests::parseBranch('"AppState" { "buildid" "1" "UserConfig" { "language" "english" } }') === 'public', 'no BetaKey = public');
+assertTrue(SteamManifests::parseBranch('"AppState" { "UserConfig" { "BetaKey" "" } }') === 'public', 'empty BetaKey = public');
+assertTrue(SteamManifests::parseBranch('"AppState" { "UserConfig" { "BetaKey" "bad branch;x" } }') === 'public', 'odd names rejected');
+
 echo "All WorkshopParsingTest assertions passed.\n";

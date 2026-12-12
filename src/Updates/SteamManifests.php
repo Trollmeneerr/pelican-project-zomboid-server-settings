@@ -23,6 +23,19 @@ class SteamManifests
         return preg_match('/"buildid"\s+"(\d+)"/', $acf, $m) ? (int) $m[1] : null;
     }
 
+    /** The Steam branch the server installs: UserConfig/MountedConfig BetaKey, else "public". */
+    public static function parseBranch(string $acf): string
+    {
+        preg_match_all('/"BetaKey"\s+"([^"]*)"/i', $acf, $m);
+        foreach ($m[1] as $key) {
+            if ($key !== '' && preg_match('/^[A-Za-z0-9_.\-]{1,64}$/', $key)) {
+                return $key;
+            }
+        }
+
+        return 'public';
+    }
+
     /**
      * workshop id => timeupdated, from the WorkshopItemsInstalled block only. Empty when the block is
      * missing or unbalanced, so a damaged file reads as "nothing known" rather than as wrong numbers.
@@ -77,13 +90,23 @@ class SteamManifests
 
     public function installedBuild(Server $server): ?int
     {
-        try {
-            $raw = $this->files->read($server, 'steamapps/appmanifest_' . $this->appId($server) . '.acf');
-        } catch (Throwable) {
-            return null;
-        }
+        $raw = $this->appManifest($server);
 
         return $raw === '' ? null : self::parseBuildId($raw);
+    }
+
+    public function installedBranch(Server $server): string
+    {
+        return self::parseBranch($this->appManifest($server));
+    }
+
+    private function appManifest(Server $server): string
+    {
+        try {
+            return $this->files->read($server, 'steamapps/appmanifest_' . $this->appId($server) . '.acf');
+        } catch (Throwable) {
+            return '';
+        }
     }
 
     /** @return ?array<string, int> null when the manifest cannot be read */

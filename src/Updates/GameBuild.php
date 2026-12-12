@@ -11,12 +11,13 @@ class GameBuild
 {
     private const CACHE_SECONDS = 600;
 
-    public function latest(string $appId, bool $fresh = false): ?int
+    /** Newest build on $branch ("public", or a beta such as "unstable" that Build 42 servers use). */
+    public function latest(string $appId, bool $fresh = false, string $branch = 'public'): ?int
     {
-        if (! ctype_digit($appId)) {
+        if (! ctype_digit($appId) || ! preg_match('/^[A-Za-z0-9_.\-]{1,64}$/', $branch)) {
             return null;
         }
-        $key = "zcm:game-build:{$appId}";
+        $key = "zcm:game-build:{$appId}:{$branch}";
         if (! $fresh && ($cached = Cache::get($key)) !== null) {
             return (int) $cached;
         }
@@ -26,7 +27,7 @@ class GameBuild
         } catch (Throwable) {
             return null;
         }
-        $build = $json['data'][$appId]['depots']['branches']['public']['buildid'] ?? null;
+        $build = $json['data'][$appId]['depots']['branches'][$branch]['buildid'] ?? null;
         if (! is_scalar($build) || ! ctype_digit((string) $build)) {
             // Failures and garbage are not cached: the next check simply asks again.
             return null;

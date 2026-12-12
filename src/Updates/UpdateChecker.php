@@ -24,6 +24,12 @@ class UpdateChecker
         private SaveRepository $saves,
     ) {}
 
+    /** Only a newer build counts: a server ahead of the branch (or unknown) is not "outdated". */
+    public static function gameOutdated(?int $installed, ?int $latest): bool
+    {
+        return $installed !== null && $latest !== null && $latest > $installed;
+    }
+
     /**
      * An item is outdated when Steam's copy is newer than the installed one by more than $skew seconds
      * (SteamCMD and Steam record slightly different times). Items never downloaded are "missing"; items
@@ -56,9 +62,10 @@ class UpdateChecker
     public function check(Server $server, bool $fresh = false): array
     {
         $installed = $this->manifests->installedBuild($server);
-        $latest = $this->gameBuild->latest($this->manifests->appId($server), $fresh);
+        $branch = $this->manifests->installedBranch($server);
+        $latest = $this->gameBuild->latest($this->manifests->appId($server), $fresh, $branch);
         $degraded = $installed === null || $latest === null;
-        $game = ['outdated' => $installed !== null && $latest !== null && $latest !== $installed, 'installed' => $installed, 'latest' => $latest];
+        $game = ['outdated' => self::gameOutdated($installed, $latest), 'installed' => $installed, 'latest' => $latest, 'branch' => $branch];
 
         $acf = $this->manifests->workshopTimes($server);
         $mods = [];

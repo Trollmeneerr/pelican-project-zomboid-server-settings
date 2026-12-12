@@ -23,4 +23,8 @@ assertTrue($r['outdated'] === ['1'] && $r['missing'] === ['3'], 'skew 300, missi
 assertTrue(Notifier::fingerprint([['id' => '2', 'steam' => 5], ['id' => '1', 'steam' => 9]]) === '1:9,2:5', 'fingerprint sorted');
 assertTrue(Notifier::fingerprint([]) === null, 'empty fingerprint');
 
+assertTrue(UpdateChecker::gameOutdated(100, 101) === true, 'newer build = outdated');
+assertTrue(UpdateChecker::gameOutdated(200, 100) === false, 'installed newer than the branch = not outdated');
+assertTrue(UpdateChecker::gameOutdated(100, 100) === false && UpdateChecker::gameOutdated(null, 100) === false && UpdateChecker::gameOutdated(100, null) === false, 'equal or unknown = not outdated');
+
 echo "All UpdateRulesTest assertions passed.\n";
