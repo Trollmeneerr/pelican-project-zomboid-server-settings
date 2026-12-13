@@ -33,6 +33,7 @@ use ZomboidConfigManager\Services\Defaults;
 use ZomboidConfigManager\Services\SpawnService;
 use ZomboidConfigManager\Services\ZomboidLuaSerializer;
 use ZomboidConfigManager\Support\IniCodec;
+use ZomboidConfigManager\Support\LabeledActions;
 use ZomboidConfigManager\Support\Names;
 use ZomboidConfigManager\Support\ServerFiles;
 
@@ -703,7 +704,7 @@ class PzSpawnsPage extends Page implements HasForms
 
     protected function getHeaderActions(): array
     {
-        return [
+        return LabeledActions::header([
             Action::make('save')
                 ->label('Save')
                 ->icon('tabler-device-floppy')
@@ -737,7 +738,7 @@ class PzSpawnsPage extends Page implements HasForms
                         ->action(fn () => $this->load()),
                 ])->dropdown(false),
             ])->label('More')->icon('tabler-dots-vertical')->color('gray')->button(),
-        ];
+        ]);
     }
 
     /* ------------------------------------------------------------------ tools */

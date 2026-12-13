@@ -28,6 +28,7 @@ use ZomboidConfigManager\Filament\Server\Pages\Concerns\InteractsWithZomboidServ
 use ZomboidConfigManager\Services\Defaults;
 use ZomboidConfigManager\Services\PresetStore;
 use ZomboidConfigManager\Support\IniCodec;
+use ZomboidConfigManager\Support\LabeledActions;
 
 /**
  * Server Settings: <save>.ini. Saving merges only the keys changed here onto the file as it is on disk,
@@ -285,7 +286,7 @@ class PzServerSettingsPage extends Page implements HasForms
 
     protected function getHeaderActions(): array
     {
-        return [
+        return LabeledActions::header([
             Action::make('save')
                 ->label('Save')
                 ->icon('tabler-device-floppy')
@@ -313,7 +314,7 @@ class PzServerSettingsPage extends Page implements HasForms
                     ->tooltip('Read the file again and discard unsaved changes')
                     ->action(fn () => $this->load()),
             ])->label('More')->icon('tabler-dots-vertical')->color('gray')->button(),
-        ];
+        ]);
     }
 
     /* ------------------------------------------------------------------ presets & raw */

@@ -19,6 +19,7 @@ use ZomboidConfigManager\Filament\Server\Pages\Concerns\InteractsWithZomboidServ
 use ZomboidConfigManager\Services\Defaults;
 use ZomboidConfigManager\Services\ZomboidLuaSerializer;
 use ZomboidConfigManager\Support\IniCodec;
+use ZomboidConfigManager\Support\LabeledActions;
 use ZomboidConfigManager\Support\Names;
 
 /** Zomboid Overview: which save boots, a short summary of it, things to fix, and save management (create, copy, make active, delete). */
@@ -150,7 +151,7 @@ class PzOverviewPage extends Page
 
     protected function getHeaderActions(): array
     {
-        return [
+        return LabeledActions::header([
             $this->switchSaveAction(),
             $this->modeAction(),
             Action::make('create')
@@ -257,8 +258,8 @@ class PzOverviewPage extends Page
                         Notification::make()->title("Deleted \"{$this->save}\"")->success()->send();
                         $this->reloadPage();
                     }),
-            ])->color('gray')->icon('tabler-dots-vertical'),
-        ];
+            ])->label('More')->color('gray')->icon('tabler-dots-vertical'),
+        ]);
     }
 
     private function suggestName(string $source, string $from): string

@@ -30,6 +30,7 @@ use ZomboidConfigManager\Services\PresetStore;
 use ZomboidConfigManager\Services\SandboxTypes;
 use ZomboidConfigManager\Services\ZomboidLuaSerializer;
 use ZomboidConfigManager\Support\IniCodec;
+use ZomboidConfigManager\Support\LabeledActions;
 
 /**
  * Sandbox: <save>_SandboxVars.lua. The form only holds the fields on screen; saving lays them over the file
@@ -424,7 +425,7 @@ class PzSandboxPage extends Page implements HasForms
 
     protected function getHeaderActions(): array
     {
-        return [
+        return LabeledActions::header([
             Action::make('save')
                 ->label('Save')
                 ->icon('tabler-device-floppy')
@@ -452,7 +453,7 @@ class PzSandboxPage extends Page implements HasForms
                     ->tooltip('Read the file again and discard unsaved changes')
                     ->action(fn () => $this->load()),
             ])->label('More')->icon('tabler-dots-vertical')->color('gray')->button(),
-        ];
+        ]);
     }
 
     /* ------------------------------------------------------------------ presets & raw */

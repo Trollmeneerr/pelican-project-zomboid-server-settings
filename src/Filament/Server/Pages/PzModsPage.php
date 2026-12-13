@@ -29,6 +29,7 @@ use ZomboidConfigManager\Filament\Server\Pages\Concerns\InteractsWithZomboidServ
 use ZomboidConfigManager\Filament\Server\Widgets\FindModsTable;
 use ZomboidConfigManager\Filament\Server\Widgets\ServerModsTable;
 use ZomboidConfigManager\Filament\Server\Widgets\TestModsTable;
+use ZomboidConfigManager\Support\LabeledActions;
 use ZomboidConfigManager\Updates\RestartFlow;
 use ZomboidConfigManager\Updates\UpdateChecker;
 use ZomboidConfigManager\Updates\UpdateState;
@@ -74,7 +75,7 @@ class PzModsPage extends Page
 
     protected function getHeaderActions(): array
     {
-        return [$this->switchSaveAction()];
+        return LabeledActions::header([$this->switchSaveAction()]);
     }
 
     /**
