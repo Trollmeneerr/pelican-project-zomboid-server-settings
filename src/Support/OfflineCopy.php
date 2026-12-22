@@ -20,8 +20,11 @@ use Throwable;
  */
 final class OfflineCopy
 {
-    /** How long a machine that did not answer is left alone before a page tries it again. */
-    private const DOWN_SECONDS = 30;
+    /**
+     * How long a machine counts as down after it did not answer. The background run asks again every minute and either
+     * extends or clears this, so pages never wait for a dead machine (which can take 15 seconds to time out).
+     */
+    private const DOWN_SECONDS = 180;
 
     private const EMPTY = ['files' => [], 'dirs' => [], 'waiting' => [], 'refreshed' => 0];
 

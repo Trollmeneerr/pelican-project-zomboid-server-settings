@@ -236,6 +236,22 @@ app(OfflineSync::class)->prefer(Server::find(24), 'spawns', 'theirs', 1);
 tick();
 ok('keeping the server\'s spawns leaves them alone', file_get_contents($regions) === $theirs && waiting() === []);
 
+echo "== a machine that is down\n";
+reset_all();
+tick();
+node(false);
+tick();
+$copy = fn () => app(OfflineCopy::class);
+ok('the background run remembers that it is down', $copy()->isDown(fresh(true)));
+$hits = 0;
+\Illuminate\Support\Facades\Event::listen(\Illuminate\Http\Client\Events\RequestSending::class, function () use (&$hits) { $hits++; });
+Livewire::test(PzServerSettingsPage::class);
+ok('so a page opens without asking it', $hits === 0);
+node(true);
+fresh(true);
+Artisan::call('zomboid-config-manager:offline-tick');
+ok('and notices when it is back', ! $copy()->isDown(fresh(true)));
+
 echo "== other situations\n";
 reset_all();
 tick();

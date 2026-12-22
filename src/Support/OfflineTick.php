@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/** The background half: every minute, send what waits; every 15 minutes, refresh the copies. */
+/** The background half: every minute, send what waits and see if machines that were down are back; every 15 minutes, refresh the copies. */
 final class OfflineTick
 {
     public const REFRESH_SECONDS = 900;
@@ -33,7 +33,7 @@ final class OfflineTick
             $send = $this->sync->canSend($server);
             $tried = 'offline-tried:' . $server->uuid;
             $stale = $this->copy->enabled() && time() - $this->copy->refreshedAt($server) >= self::REFRESH_SECONDS && ! Cache::has($tried);
-            if (! $send && ! $stale) {
+            if (! $send && ! $stale && ! $this->copy->isDown($server)) {
                 continue;
             }
             try {
