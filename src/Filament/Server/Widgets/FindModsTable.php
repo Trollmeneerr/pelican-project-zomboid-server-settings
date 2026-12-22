@@ -109,7 +109,7 @@ class FindModsTable extends ModsTableBase
                     ->label(static::t('row.add'))
                     ->icon('tabler-plus')
                     ->color('success')
-                    ->visible(fn (array $record) => $this->canWrite() && $this->findIndex((string) $record['workshop_id']) === null)
+                    ->visible(fn (array $record) => $this->canWrite() && ! $this->isOffline() && $this->findIndex((string) $record['workshop_id']) === null)
                     ->action(fn (array $record) => $this->addWorkshopItem([
                         'workshop_id' => (string) $record['workshop_id'],
                         'title' => (string) ($record['title'] ?? ''),
@@ -126,7 +126,7 @@ class FindModsTable extends ModsTableBase
                 Action::make('add_by_url')
                     ->label(static::t('actions.add_by_url'))
                     ->icon('tabler-link-plus')
-                    ->visible(fn () => $this->canWrite())
+                    ->visible(fn () => $this->canWrite() && ! $this->isOffline())
                     ->schema([
                         TextInput::make('input')
                             ->label(static::t('forms.url_label'))
@@ -153,7 +153,7 @@ class FindModsTable extends ModsTableBase
                     ->label(static::t('actions.import_collection'))
                     ->icon('tabler-stack-2')
                     ->color('gray')
-                    ->visible(fn () => $this->canWrite())
+                    ->visible(fn () => $this->canWrite() && ! $this->isOffline())
                     ->schema([
                         TextInput::make('input')->label(static::t('forms.collection_label'))->required()->maxLength(300),
                     ])

@@ -68,6 +68,8 @@ class PzModsPage extends Page
         $this->resolveSave();
         $this->loadDefaultActiveTab();
         $this->importOnFirstVisit();
+        $this->listData();
+        $this->noteCopy();
     }
 
     /** HasTabs resets pagination here; this page has none (the widgets do). */
@@ -84,7 +86,7 @@ class PzModsPage extends Page
      */
     protected function importOnFirstVisit(): void
     {
-        if ($this->save === '' || ! $this->canWrite()) {
+        if ($this->save === '' || ! $this->canWrite() || $this->isOffline()) {
             return;
         }
         $modList = app(ModList::class);
@@ -101,6 +103,12 @@ class PzModsPage extends Page
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    protected function afterWaitingChanged(): void
+    {
+        $this->dispatch('zcm-mods-updated');
+        $this->listData = null;
     }
 
     protected function listData(): array
@@ -147,6 +155,7 @@ class PzModsPage extends Page
     public function content(Schema $schema): Schema
     {
         return $schema->components([
+            ...$this->offlineCallouts(),
             Callout::make('The game server node did not answer')
                 ->description(fn () => $this->nodeError)
                 ->danger()
@@ -285,7 +294,7 @@ class PzModsPage extends Page
             ->label('Check now')
             ->icon('tabler-zoom-check')
             ->color('gray')
-            ->visible(fn () => $this->canCheckNow())
+            ->visible(fn () => ! $this->isOffline() && $this->canCheckNow())
             ->action(function () {
                 abort_unless($this->canCheckNow(), 403);
                 try {

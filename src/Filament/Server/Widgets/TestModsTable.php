@@ -91,7 +91,7 @@ class TestModsTable extends ModsTableBase
                     ->icon('tabler-trash')
                     ->color('danger')
                     ->tooltip(static::t('row.reject'))
-                    ->visible(fn () => $this->canWrite())
+                    ->visible(fn () => $this->canWrite() && ! $this->isOffline())
                     ->requiresConfirmation()
                     ->modalHeading(static::t('modals.reject_heading'))
                     ->modalDescription(fn (array $record) => static::t('modals.reject_description', ['title' => $record['title']]))
@@ -147,7 +147,7 @@ class TestModsTable extends ModsTableBase
     /** Sending a test writes the test server's list and ini and restarts it. */
     protected function canTestOn(?Server $hml): bool
     {
-        return $hml !== null && $this->canWrite() && Access::allows($hml, auth()->user(), ['file.create', 'file.update', 'control.restart']);
+        return $hml !== null && $this->canWrite() && ! $this->isOffline() && ! $this->offlineFiles()->offline($hml) && Access::allows($hml, auth()->user(), ['file.create', 'file.update', 'control.restart']);
     }
 
     protected function sendToTestServer(): void
@@ -176,6 +176,7 @@ class TestModsTable extends ModsTableBase
             // Only the test server's ini lists change: its own mod list file (if it manages mods) stays as it is.
             $hmlSave = app(SaveRepository::class)->eggSaveName($hml);
             $this->modList()->writeIniLists($hml, $hmlSave, ModList::plan(['mods' => $hmlMods, 'extra_mod_ids' => $data['extra_mod_ids']]));
+            $this->offlineSync()->send($hml); // only does something when that server had changes waiting
             app(DaemonServerRepository::class)->setServer($hml)->power('restart');
 
             $data['homologation']['last_test'] = [

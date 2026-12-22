@@ -12,6 +12,7 @@ use Livewire\Attributes\Locked;
 use Throwable;
 use ZomboidConfigManager\Services\SaveRepository;
 use ZomboidConfigManager\Support\Access;
+use ZomboidConfigManager\Support\ServerFiles;
 
 /**
  * Shared by the four Zomboid pages: access rules, the selected save (kept in the session per server so every
@@ -19,6 +20,8 @@ use ZomboidConfigManager\Support\Access;
  */
 trait InteractsWithZomboidServer
 {
+    use ShowsOfflineState;
+
     #[Locked]
     public string $save = '';
 
@@ -50,6 +53,11 @@ trait InteractsWithZomboidServer
         return $server;
     }
 
+    protected function server(): Server
+    {
+        return $this->zServer();
+    }
+
     protected function can(array $permissions): bool
     {
         return Access::allows($this->zServer(), auth()->user(), $permissions);
@@ -75,10 +83,11 @@ trait InteractsWithZomboidServer
     {
         $server = $this->zServer();
         $this->eggSave = $this->repo()->eggSaveName($server);
+        $this->sendWaiting();
         $found = $this->repo()->discover($server);
 
         if ($found['unreachable']) {
-            $this->nodeError = 'The game server node did not answer' . ($found['error'] !== '' ? ': ' . $found['error'] : '.') . ' The config files cannot be read until it is reachable again.';
+            $this->nodeError = $this->isOffline() ? $found['error'] : 'The game server node did not answer' . ($found['error'] !== '' ? ': ' . $found['error'] : '.') . ' The config files cannot be read until it is reachable again.';
             $this->saves = [];
             $this->save = '';
 
@@ -94,6 +103,18 @@ trait InteractsWithZomboidServer
         }
 
         return true;
+    }
+
+    protected function filesChanged(): void
+    {
+        app(ServerFiles::class)->forgetServer($this->zServer());
+    }
+
+    protected function afterWaitingChanged(): void
+    {
+        if (method_exists($this, 'load')) {
+            $this->load();
+        }
     }
 
     protected function saveSessionKey(): string
@@ -175,6 +196,9 @@ trait InteractsWithZomboidServer
     /** Sends the standard "saved" notification; $restart also restarts the server. */
     protected function notifySaved(string $what, bool $restart, array $warnings = []): void
     {
+        if (! $this->reachedServer()) {
+            return;
+        }
         if ($restart && ($w = $this->restartServer())) {
             $warnings[] = $w;
         }

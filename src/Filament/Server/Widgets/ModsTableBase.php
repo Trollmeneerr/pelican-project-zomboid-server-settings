@@ -45,11 +45,6 @@ abstract class ModsTableBase extends TableWidget
         return trans('zomboid-config-manager::workshop.' . $key, $replace);
     }
 
-    protected function server(): Server
-    {
-        return $this->zServer();
-    }
-
     protected function modList(): ModList
     {
         return app(ModList::class);
@@ -101,6 +96,7 @@ abstract class ModsTableBase extends TableWidget
         $this->guardWrite();
         $data['mods'] = array_values($data['mods']);
         $this->modList()->save($this->server(), $data);
+        $this->reachedServer(quiet: true);
         $this->data = $data;
         $this->dispatch('zcm-mods-updated');
     }
@@ -343,7 +339,7 @@ abstract class ModsTableBase extends TableWidget
             ->label(static::t('row.rescan_short'))
             ->icon('tabler-refresh')
             ->tooltip(static::t('row.rescan'))
-            ->visible(fn () => $this->canWrite())
+            ->visible(fn () => $this->canWrite() && ! $this->isOffline())
             ->action(function (array $record) {
                 $this->guardWrite();
                 $diskIds = $this->modList()->scanModIdsOnDisk($this->server(), (string) $record['workshop_id']);
@@ -373,7 +369,7 @@ abstract class ModsTableBase extends TableWidget
             ->icon('tabler-trash')
             ->color('danger')
             ->tooltip(static::t('row.remove'))
-            ->visible(fn () => $this->canWrite())
+            ->visible(fn () => $this->canWrite() && ! $this->isOffline())
             ->requiresConfirmation()
             ->modalIcon(fn (array $record) => $this->worldModsFor($record) ? 'tabler-alert-triangle' : null)
             ->modalHeading(fn (array $record) => static::t($this->worldModsFor($record) ? 'modals.remove_heading_danger' : 'modals.remove_heading'))

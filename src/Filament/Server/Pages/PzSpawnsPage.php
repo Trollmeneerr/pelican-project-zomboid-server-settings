@@ -96,6 +96,7 @@ class PzSpawnsPage extends Page implements HasForms
     {
         if (! $this->resolveSave() || $this->save === '') {
             $this->form->fill([]);
+            $this->noteCopy();
 
             return;
         }
@@ -144,6 +145,7 @@ class PzSpawnsPage extends Page implements HasForms
             'fz' => $forced ? $sp[2] : 0,
             'maps' => array_values(array_filter(array_map('trim', explode(';', (string) ($ini['Map'] ?? 'Muldraugh, KY'))), fn ($v) => $v !== '')) ?: ['Muldraugh, KY'],
         ]);
+        $this->noteCopy();
     }
 
     private function pinsToRows(array $pins): array
@@ -187,6 +189,7 @@ class PzSpawnsPage extends Page implements HasForms
             ->statePath('data')
             ->disabled(fn () => ! $this->canWrite() || $this->save === '')
             ->components([
+                ...$this->offlineCallouts(),
                 Callout::make("Can't reach the game server")
                     ->description(fn () => $this->nodeError)
                     ->danger()
@@ -685,6 +688,7 @@ class PzSpawnsPage extends Page implements HasForms
         abort_unless($this->canWrite() && $this->save !== '', 403);
         $built = $this->build($this->form->getState());
 
+        $this->beforeSave();
         $warnings = [];
         if ($built['regions'] === [] && ! isset($built['ini']['SpawnPoint']) && ($this->loadedIni['SpawnPoint'] ?? '0,0,0') === '0,0,0') {
             $warnings[] = 'No spawn regions are enabled and there is no forced spawn point: new players will have nowhere to spawn.';
@@ -706,7 +710,7 @@ class PzSpawnsPage extends Page implements HasForms
     {
         return LabeledActions::header([
             Action::make('save')
-                ->label('Save')
+                ->label(fn () => $this->saveLabel())
                 ->icon('tabler-device-floppy')
                 ->keyBindings(['mod+s'])
                 ->visible(fn () => $this->canWrite() && $this->save !== '')
@@ -715,7 +719,7 @@ class PzSpawnsPage extends Page implements HasForms
                 ->label('Save and restart')
                 ->icon('tabler-reload')
                 ->color('gray')
-                ->visible(fn () => $this->canWrite() && $this->canRestart() && $this->save !== '')
+                ->visible(fn () => ! $this->isOffline() && $this->canWrite() && $this->canRestart() && $this->save !== '')
                 ->requiresConfirmation()
                 ->modalDescription('Players are disconnected while the server restarts.')
                 ->action(fn () => $this->save(restart: true)),
@@ -735,7 +739,7 @@ class PzSpawnsPage extends Page implements HasForms
                         ->label('Reload from server')
                         ->icon('tabler-refresh')
                         ->tooltip('Read the files again and discard unsaved changes')
-                        ->action(fn () => $this->load()),
+                        ->action(fn () => $this->reloadFromServer()),
                 ])->dropdown(false),
             ])->label('More')->icon('tabler-dots-vertical')->color('gray')->button(),
         ]);
@@ -748,7 +752,7 @@ class PzSpawnsPage extends Page implements HasForms
         return Action::make('copyPins')
             ->label('Separate pins files')
             ->icon('tabler-files')
-            ->visible(fn () => $this->canWrite() && $this->save !== '')
+            ->visible(fn () => ! $this->isOffline() && $this->canWrite() && $this->save !== '')
             ->requiresConfirmation()
             ->modalDescription('Writes each custom region\'s enabled pins to custom_<region>_spawnpoints.lua and points the region at it. This saves the spawns now.')
             ->action(function () {
@@ -776,7 +780,7 @@ class PzSpawnsPage extends Page implements HasForms
         return Action::make('deployMod')
             ->label('Install spawns mod')
             ->icon('tabler-package-export')
-            ->visible(fn () => $this->canWrite() && $this->save !== '')
+            ->visible(fn () => ! $this->isOffline() && $this->canWrite() && $this->save !== '')
             ->requiresConfirmation()
             ->modalHeading('Install the CustomServerSpawns mod on the server?')
             ->modalDescription('Writes mods/CustomServerSpawns/42/ with a map folder (map.info, thumbnail, spawnpoints.lua) per custom region, so the regions show on the spawn screen with a preview, and adds the mod to Mods=. Uses the regions as they are in the form; save them too.')
@@ -856,7 +860,7 @@ class PzSpawnsPage extends Page implements HasForms
         return Action::make('rawRegions')
             ->label('Edit raw spawnregions.lua')
             ->icon('tabler-code')
-            ->visible(fn () => $this->isExpert() && $this->canWrite() && $this->save !== '')
+            ->visible(fn () => ! $this->isOffline() && $this->isExpert() && $this->canWrite() && $this->save !== '')
             ->modalHeading(fn () => "{$this->save}_spawnregions.lua")
             ->modalDescription('Writing replaces any unsaved changes in the form. Pins stay in their files.')
             ->modalSubmitActionLabel('Write file')
@@ -883,7 +887,7 @@ class PzSpawnsPage extends Page implements HasForms
         return Action::make('rawPoints')
             ->label('Edit a raw spawnpoints file')
             ->icon('tabler-file-code')
-            ->visible(fn () => $this->isExpert() && $this->canWrite() && $this->save !== '')
+            ->visible(fn () => ! $this->isOffline() && $this->isExpert() && $this->canWrite() && $this->save !== '')
             ->modalHeading('Spawnpoints file')
             ->modalDescription('Writing replaces any unsaved changes in the form.')
             ->modalSubmitActionLabel('Write file')

@@ -68,6 +68,8 @@ class PzOverviewPage extends Page
     {
         $this->summary = [];
         if (! $this->resolveSave() || $this->save === '') {
+            $this->noteCopy();
+
             return;
         }
 
@@ -95,6 +97,7 @@ class PzOverviewPage extends Page
             'forcedSpawn' => $spawnPoint !== '' && $spawnPoint !== '0,0,0' ? $spawnPoint : null,
             'dir' => $this->repo()->configDir($server),
         ];
+        $this->noteCopy();
     }
 
     /** Called by wire:init so a slow node never delays the page. */
@@ -139,6 +142,11 @@ class PzOverviewPage extends Page
     }
 
     /** @return array<int, array{url: string, icon: string, title: string, text: string}> */
+    public function offlineNotice(Schema $schema): Schema
+    {
+        return $schema->components($this->offlineCallouts());
+    }
+
     /** The tiles at the top of the page. */
     public function stats(Schema $schema): Schema
     {
@@ -185,7 +193,7 @@ class PzOverviewPage extends Page
             Action::make('create')
                 ->label('New save')
                 ->icon('tabler-plus')
-                ->visible(fn () => $this->canWrite() && $this->nodeError === null)
+                ->visible(fn () => ! $this->isOffline() && $this->canWrite() && $this->nodeError === null)
                 ->modalHeading('New world save')
                 ->modalDescription('Creates <name>.ini, _SandboxVars.lua, _spawnregions.lua and _spawnpoints.lua in the server config folder.')
                 ->modalSubmitActionLabel('Create')
@@ -240,7 +248,7 @@ class PzOverviewPage extends Page
                 ->label('Make active')
                 ->icon('tabler-player-play')
                 ->color('gray')
-                ->visible(fn () => $this->canWrite() && $this->save !== '' && $this->save !== $this->eggSave)
+                ->visible(fn () => ! $this->isOffline() && $this->canWrite() && $this->save !== '' && $this->save !== $this->eggSave)
                 ->requiresConfirmation()
                 ->modalHeading(fn () => "Copy \"{$this->save}\" into the boot save \"{$this->eggSave}\"?")
                 ->modalDescription(fn () => in_array($this->eggSave, $this->saves, true)
@@ -264,12 +272,12 @@ class PzOverviewPage extends Page
                 Action::make('reload')
                     ->label('Reload from server')
                     ->icon('tabler-refresh')
-                    ->action(fn () => $this->load()),
+                    ->action(fn () => $this->reloadFromServer()),
                 Action::make('delete')
                     ->label('Delete this save')
                     ->icon('tabler-trash')
                     ->color('danger')
-                    ->visible(fn () => $this->can(['file.delete']) && $this->save !== '')
+                    ->visible(fn () => ! $this->isOffline() && $this->can(['file.delete']) && $this->save !== '')
                     ->requiresConfirmation()
                     ->modalHeading(fn () => "Delete the config files of \"{$this->save}\"?")
                     ->modalDescription(fn () => ($this->save === $this->eggSave ? 'This is the save the server boots; the game recreates default config files on the next start. ' : '')

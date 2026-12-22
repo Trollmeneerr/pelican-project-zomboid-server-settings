@@ -99,6 +99,7 @@ class PzSandboxPage extends Page implements HasForms
         if (! $this->resolveSave() || $this->save === '') {
             $this->loaded = [];
             $this->form->fill([]);
+            $this->noteCopy();
 
             return;
         }
@@ -112,6 +113,7 @@ class PzSandboxPage extends Page implements HasForms
         $this->customTypes = $read['customTypes'];
         $this->fromDefaults = $read['fromDefaults'];
         $this->form->fill(['sandbox' => $this->loaded]);
+        $this->noteCopy();
     }
 
     /* ------------------------------------------------------------------ form */
@@ -122,6 +124,7 @@ class PzSandboxPage extends Page implements HasForms
             ->statePath('data')
             ->disabled(fn () => ! $this->canWrite() || $this->save === '')
             ->components([
+                ...$this->offlineCallouts(),
                 Callout::make("Can't reach the game server")
                     ->description(fn () => $this->nodeError)
                     ->danger()
@@ -354,7 +357,9 @@ class PzSandboxPage extends Page implements HasForms
     {
         try {
             $items = array_values(array_filter(array_map('trim', $items), fn ($v) => $v !== ''));
+            $this->beforeSave();
             $this->repo()->setIniKeys($this->zServer(), $this->save, ['SpawnItems' => implode(',', $items)]);
+            $this->reachedServer();
             $this->kit = $items;
         } catch (Throwable $e) {
             $this->notifyError('Starter kit not saved', $e);
@@ -410,6 +415,7 @@ class PzSandboxPage extends Page implements HasForms
     public function save(bool $restart = false): void
     {
         abort_unless($this->canWrite() && $this->save !== '', 403);
+        $this->beforeSave();
 
         try {
             $this->repo()->writeSandbox($this->zServer(), $this->save, $this->edited($this->form->getState()), $this->customTypes);
@@ -427,7 +433,7 @@ class PzSandboxPage extends Page implements HasForms
     {
         return LabeledActions::header([
             Action::make('save')
-                ->label('Save')
+                ->label(fn () => $this->saveLabel())
                 ->icon('tabler-device-floppy')
                 ->keyBindings(['mod+s'])
                 ->visible(fn () => $this->canWrite() && $this->save !== '')
@@ -436,7 +442,7 @@ class PzSandboxPage extends Page implements HasForms
                 ->label('Save and restart')
                 ->icon('tabler-reload')
                 ->color('gray')
-                ->visible(fn () => $this->canWrite() && $this->canRestart() && $this->save !== '')
+                ->visible(fn () => ! $this->isOffline() && $this->canWrite() && $this->canRestart() && $this->save !== '')
                 ->requiresConfirmation()
                 ->modalDescription('Players are disconnected while the server restarts.')
                 ->action(fn () => $this->save(restart: true)),
@@ -451,7 +457,7 @@ class PzSandboxPage extends Page implements HasForms
                     ->label('Reload from server')
                     ->icon('tabler-refresh')
                     ->tooltip('Read the file again and discard unsaved changes')
-                    ->action(fn () => $this->load()),
+                    ->action(fn () => $this->reloadFromServer()),
             ])->label('More')->icon('tabler-dots-vertical')->color('gray')->button(),
         ]);
     }
@@ -505,7 +511,7 @@ class PzSandboxPage extends Page implements HasForms
         return Action::make('savePreset')
             ->label('Save as preset')
             ->icon('tabler-bookmark-plus')
-            ->visible(fn () => $this->canWrite() && $this->save !== '')
+            ->visible(fn () => ! $this->isOffline() && $this->canWrite() && $this->save !== '')
             ->modalHeading('Save these sandbox settings as a preset')
             ->modalDescription('Stored in "Sandbox Presets" on this server.')
             ->modalWidth('md')
@@ -528,7 +534,7 @@ class PzSandboxPage extends Page implements HasForms
             ->label('Delete a preset')
             ->icon('tabler-bookmark-minus')
             ->color('danger')
-            ->visible(fn () => $this->can(['file.delete']) && $this->save !== '')
+            ->visible(fn () => ! $this->isOffline() && $this->can(['file.delete']) && $this->save !== '')
             ->modalHeading('Delete a preset')
             ->modalWidth('md')
             ->schema([
@@ -552,7 +558,7 @@ class PzSandboxPage extends Page implements HasForms
         return Action::make('raw')
             ->label('Edit the raw file')
             ->icon('tabler-code')
-            ->visible(fn () => $this->isExpert() && $this->canWrite() && $this->save !== '')
+            ->visible(fn () => ! $this->isOffline() && $this->isExpert() && $this->canWrite() && $this->save !== '')
             ->modalHeading(fn () => "{$this->save}_SandboxVars.lua")
             ->modalDescription('Saving here writes the file (types are checked) and replaces any unsaved changes in the form.')
             ->modalSubmitActionLabel('Write file')

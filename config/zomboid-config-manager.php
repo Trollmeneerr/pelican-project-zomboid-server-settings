@@ -19,6 +19,12 @@ return [
      */
     'steam_api_key' => env('ZCM_STEAM_API_KEY'),
 
+    /*
+     * Keep a copy of each server's settings files (encrypted, on the panel), so the pages open while a server's machine
+     * is offline and changes are sent once it is back. Set it in Admin → Plugins, or as ZCM_OFFLINE_COPY in .env.
+     */
+    'offline_copy' => (bool) env('ZCM_OFFLINE_COPY', false),
+
     'map' => [
         // DeepZoom tiles for the map picker (pzmap2dzi output). When projectzomboidmap.com publishes a new
         // build, update the folder name here; the layout (layer{floor}_files/{level}/{col}_{row}.jpg) stays the same.

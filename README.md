@@ -12,6 +12,7 @@ A Pelican plugin for **Project Zomboid (Build 42)** servers that lets you change
 - **Choose where players spawn**: pick towns, or drop your own spawn points on a built-in map.
 - **Use presets** to apply a ready-made setup in one click, or copy settings from another of your Zomboid servers.
 - **Save and restart** in one click.
+- **Keep working while a server is offline**: view and change settings, and have them sent once it is back.
 
 ## Install
 
@@ -51,6 +52,17 @@ Open **Zomboid Mods**, the second item under Zomboid in the server's menu. The f
 
 This replaces the separate "Zomboid Workshop Mods" plugin. It uses the same mod list file, so remove that plugin after installing this version.
 
+## When a server is offline
+
+Switch on **Keep a copy for when servers are offline** in **Admin → Plugins → Project Zomboid Server Settings → Settings**. It covers every Project Zomboid server on the panel.
+
+- The panel keeps a copy of the settings files, refreshed every 15 minutes and whenever you open or save a page. A server must have been online once before there is a copy. Copies are encrypted.
+- While a server's machine is offline, the pages open from that copy and tell you how old it is.
+- **Save and sync later** keeps your changes until the server is back, then sends them by themselves (checked every minute). You can view or cancel what is waiting.
+- Only the settings you changed are sent. If the same setting was also changed on the server, nothing is overwritten and you choose which one to keep.
+- The server's own file is copied to `zomboid-config-backups/` first. The game is never restarted for you: restart it to apply the changes.
+- Installing or deleting mods, creating or deleting saves, editing raw files and restarting need the server to be online.
+
 ## Settings for your setup
 
 Everything works without changes on the common Project Zomboid eggs. If your egg is set up differently, add these lines to the panel's `.env` file, then restart the panel.
@@ -60,6 +72,7 @@ Everything works without changes on the common Project Zomboid eggs. If your egg
 | `ZCM_SERVER_NAME_VARIABLE` | The startup variable that holds your world (save) name. | `SERVER_NAME` |
 | `ZCM_CONFIG_DIRS` | Where to look for the server's settings folder, in order (comma-separated). | `.cache/Server,Zomboid/Server` |
 | `ZCM_MAP_TILES` | Where the map pictures are loaded from. Change this when a new map version is published. | projectzomboidmap.com |
+| `ZCM_OFFLINE_COPY` | Keep copies for offline servers (`true` or `false`). Same as the switch in the plugin's settings. | `false` |
 | `ZCM_STEAM_API_KEY` | Steam Web API key, only needed to search the Workshop inside the panel. You can also set it in **Admin → Plugins → Project Zomboid Server Settings**. Adding mods by link and importing collections work without it. | none |
 
 ## Who can use it

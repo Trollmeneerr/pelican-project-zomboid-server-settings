@@ -88,12 +88,14 @@ class PzServerSettingsPage extends Page implements HasForms
         if (! $this->resolveSave() || $this->save === '') {
             $this->loaded = [];
             $this->form->fill([]);
+            $this->noteCopy();
 
             return;
         }
 
         $this->loaded = IniCodec::parse($this->repo()->readIniRaw($this->zServer(), $this->save));
         $this->form->fill(['ini' => $this->formValues($this->loaded), 'other' => $this->otherKeys($this->loaded)]);
+        $this->noteCopy();
     }
 
     /**
@@ -137,6 +139,7 @@ class PzServerSettingsPage extends Page implements HasForms
             ->statePath('data')
             ->disabled(fn () => ! $this->canWrite() || $this->save === '')
             ->components([
+                ...$this->offlineCallouts(),
                 Callout::make("Can't reach the game server")
                     ->description(fn () => $this->nodeError)
                     ->danger()
@@ -271,6 +274,7 @@ class PzServerSettingsPage extends Page implements HasForms
     {
         abort_unless($this->canWrite() && $this->save !== '', 403);
         $state = $this->form->getState();
+        $this->beforeSave();
 
         try {
             $this->repo()->writeIni($this->zServer(), $this->save, $this->loaded, $this->edited($state));
@@ -288,7 +292,7 @@ class PzServerSettingsPage extends Page implements HasForms
     {
         return LabeledActions::header([
             Action::make('save')
-                ->label('Save')
+                ->label(fn () => $this->saveLabel())
                 ->icon('tabler-device-floppy')
                 ->keyBindings(['mod+s'])
                 ->visible(fn () => $this->canWrite() && $this->save !== '')
@@ -297,7 +301,7 @@ class PzServerSettingsPage extends Page implements HasForms
                 ->label('Save and restart')
                 ->icon('tabler-reload')
                 ->color('gray')
-                ->visible(fn () => $this->canWrite() && $this->canRestart() && $this->save !== '')
+                ->visible(fn () => ! $this->isOffline() && $this->canWrite() && $this->canRestart() && $this->save !== '')
                 ->requiresConfirmation()
                 ->modalDescription('Players are disconnected while the server restarts.')
                 ->action(fn () => $this->save(restart: true)),
@@ -312,7 +316,7 @@ class PzServerSettingsPage extends Page implements HasForms
                     ->label('Reload from server')
                     ->icon('tabler-refresh')
                     ->tooltip('Read the file again and discard unsaved changes')
-                    ->action(fn () => $this->load()),
+                    ->action(fn () => $this->reloadFromServer()),
             ])->label('More')->icon('tabler-dots-vertical')->color('gray')->button(),
         ]);
     }
@@ -423,7 +427,7 @@ class PzServerSettingsPage extends Page implements HasForms
         return Action::make('raw')
             ->label('Edit the raw file')
             ->icon('tabler-code')
-            ->visible(fn () => $this->isExpert() && $this->canWrite() && $this->save !== '')
+            ->visible(fn () => ! $this->isOffline() && $this->isExpert() && $this->canWrite() && $this->save !== '')
             ->modalHeading(fn () => "{$this->save}.ini")
             ->modalDescription('Saving here writes the text as-is and replaces any unsaved changes in the form.')
             ->modalSubmitActionLabel('Write file')

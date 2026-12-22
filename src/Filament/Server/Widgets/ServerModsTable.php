@@ -39,6 +39,12 @@ class ServerModsTable extends ModsTableBase
         return empty($record['enabled']) ? [] : ($this->worldModsFor($record) ?? []);
     }
 
+    /** Switching this row off while nobody can tell whether the world uses it. */
+    protected function disablingUnchecked(array $record): bool
+    {
+        return ! empty($record['enabled']) && $this->isOffline() && $this->worldModsFor($record) === null;
+    }
+
     /** @return array<string, array{acf: int, steam: int}> outdated items from the last update check */
     protected function outdated(): array
     {
@@ -106,13 +112,14 @@ class ServerModsTable extends ModsTableBase
                     ->color('gray')
                     ->visible(fn () => $this->canWrite())
                     // Confirm only when it hurts: switching off a mod the world uses.
-                    ->requiresConfirmation(fn (array $record) => (bool) $this->disablingHurtsWorld($record))
+                    ->requiresConfirmation(fn (array $record) => $this->disablingHurtsWorld($record) || $this->disablingUnchecked($record))
+                    ->modalHidden(fn (array $record) => ! $this->disablingHurtsWorld($record) && ! $this->disablingUnchecked($record))
                     ->modalIcon('tabler-alert-triangle')
                     ->modalIconColor('danger')
                     ->modalSubmitAction(fn ($action) => $action->color('danger'))
-                    ->modalHeading(static::t('modals.disable_heading_danger'))
-                    ->modalDescription(fn (array $record) => static::t('modals.disable_description_danger', ['title' => $record['title'], 'mods' => implode(', ', $this->disablingHurtsWorld($record))]))
-                    ->modalSubmitActionLabel(static::t('modals.disable_submit_danger'))
+                    ->modalHeading(fn (array $record) => $this->disablingUnchecked($record) ? 'Disable this mod?' : static::t('modals.disable_heading_danger'))
+                    ->modalDescription(fn (array $record) => $this->disablingUnchecked($record) ? "The server is offline, so the panel can't check whether the current world uses \"{$record['title']}\". If it does, switching the mod off takes it out of the world for every player." : static::t('modals.disable_description_danger', ['title' => $record['title'], 'mods' => implode(', ', $this->disablingHurtsWorld($record))]))
+                    ->modalSubmitActionLabel(fn (array $record) => $this->disablingUnchecked($record) ? 'Disable' : static::t('modals.disable_submit_danger'))
                     ->action(function (array $record) {
                         $this->guardWrite();
                         $data = $this->getData();
@@ -132,7 +139,7 @@ class ServerModsTable extends ModsTableBase
                     ->label(fn () => ($n = count($this->outdated())) > 0 ? "Update mods now ({$n})" : 'Update mods now')
                     ->icon('tabler-download')
                     ->color(fn () => $this->outdated() ? 'warning' : 'gray')
-                    ->visible(fn () => $this->canRestart())
+                    ->visible(fn () => $this->canRestart() && ! $this->isOffline())
                     ->requiresConfirmation()
                     ->modalHeading('Update mods now?')
                     ->modalDescription(fn () => 'Players get a ' . app(UpdateState::class)->read($this->server())['settings']['warn_minutes'] . '-minute warning in game, then the server saves and restarts so Steam downloads the new versions. If nobody is online it restarts straight away.')
@@ -151,13 +158,13 @@ class ServerModsTable extends ModsTableBase
                     ->label(static::t('actions.import_ini'))
                     ->icon('tabler-file-import')
                     ->color('gray')
-                    ->visible(fn () => $this->canWrite())
+                    ->visible(fn () => $this->canWrite() && ! $this->isOffline())
                     ->requiresConfirmation()
                     ->modalHeading(static::t('modals.import_ini_heading'))
                     ->modalDescription(static::t('modals.import_ini_description'))
                     ->action(fn () => $this->importFromIni()),
                 Action::make('apply')
-                    ->label(static::t('actions.apply'))
+                    ->label(fn () => $this->isOffline() ? 'Save and sync later' : static::t('actions.apply'))
                     ->icon('tabler-device-floppy')
                     ->color('primary')
                     ->visible(fn () => $this->canWrite())
@@ -175,14 +182,15 @@ class ServerModsTable extends ModsTableBase
                         $data = $this->getData();
                         $enabled = count(array_filter($data['mods'], fn ($e) => ! empty($e['enabled']) && ! static::isCandidate($e)));
 
-                        return static::t('modals.apply_description', ['enabled' => $enabled, 'total' => count($data['mods'])]) . " Save: \"{$this->save}\".";
+                        return static::t('modals.apply_description', ['enabled' => $enabled, 'total' => count($data['mods'])]) . " Save: \"{$this->save}\"."
+                            . ($this->isOffline() ? ' The server is offline, so the panel can\'t check whether the current world still uses a mod you switched off.' : '');
                     })
                     ->action(fn () => $this->applyToServer()),
                 Action::make('undo_apply')
                     ->label(static::t('actions.undo_apply'))
                     ->icon('tabler-arrow-back-up')
                     ->color('gray')
-                    ->visible(fn () => $this->canWrite() && $this->modList()->canUndoApply($this->server(), $this->getData()))
+                    ->visible(fn () => $this->canWrite() && ! $this->isOffline() && $this->modList()->canUndoApply($this->server(), $this->getData()))
                     ->requiresConfirmation()
                     ->modalHeading(static::t('modals.undo_heading'))
                     ->modalDescription(static::t('modals.undo_description'))
@@ -201,7 +209,7 @@ class ServerModsTable extends ModsTableBase
                     ->label(static::t('actions.restart'))
                     ->icon('tabler-refresh-alert')
                     ->color('danger')
-                    ->visible(fn () => $this->canRestart())
+                    ->visible(fn () => $this->canRestart() && ! $this->isOffline())
                     ->requiresConfirmation()
                     ->modalHeading(static::t('modals.restart_heading'))
                     ->modalDescription(static::t('modals.restart_description'))
@@ -227,6 +235,9 @@ class ServerModsTable extends ModsTableBase
         try {
             $result = $this->modList()->applyToIni($this->server(), $this->save, $this->getData());
             $this->afterIniChange();
+            if (! $this->reachedServer()) {
+                return;
+            }
             Notification::make()->title(static::t('notifications.applied'))->body(static::t('notifications.applied_body', ['workshop' => count($result['workshop_ids']), 'ids' => count($result['mod_ids'])]))->success()->persistent()->send();
         } catch (Throwable $e) {
             report($e);

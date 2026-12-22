@@ -8,6 +8,7 @@ use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Throwable;
+use ZomboidConfigManager\Workshop\ModList;
 
 /**
  * Wings file access for one request: memoises directory listings and the resolved config dir,
@@ -19,9 +20,6 @@ class ServerFiles
 
     private const MAX_READ = 8 * 1024 * 1024;
 
-    /** @var array<string, DaemonFileRepository> */
-    private array $repos = [];
-
     /** @var array<string, array<int, array{name: string, file: bool, size: int}>> */
     private array $listings = [];
 
@@ -30,7 +28,40 @@ class ServerFiles
 
     public function repo(Server $server): DaemonFileRepository
     {
-        return $this->repos[$server->uuid] ??= app(DaemonFileRepository::class)->setServer($server);
+        return $this->offline()->repo($server);
+    }
+
+    /** Every read and write goes through here, so pages keep working while the server's machine is unreachable. */
+    private function offline(): OfflineFiles
+    {
+        return app(OfflineFiles::class);
+    }
+
+    /** Forget what this request read, after waiting changes were sent. */
+    public function forgetServer(Server $server): void
+    {
+        foreach (['listings', 'contents'] as $memo) {
+            $this->{$memo} = array_filter($this->{$memo}, fn ($key) => ! str_starts_with($key, $server->uuid . '|'), ARRAY_FILTER_USE_KEY);
+        }
+    }
+
+    /** The settings files worth a copy: a save's ini and lua files, the mod list and the shared spawn regions. */
+    public static function isSettingsFile(string $path): bool
+    {
+        return $path === ModList::FILE
+            || basename($path) === 'pz_custom_spawns.json'
+            || (preg_match('/\.(ini|lua)$/i', $path) === 1 && self::isConfigDir(dirname($path)));
+    }
+
+    public static function isConfigDir(string $dir): bool
+    {
+        return basename($dir) === 'Server' || in_array($dir, (array) config('zomboid-config-manager.config_dirs', []), true);
+    }
+
+    /** Map folders the plugin makes from the spawn regions. */
+    public static function isGeneratedFile(string $path): bool
+    {
+        return str_starts_with($path, 'media/maps/');
     }
 
     /**
@@ -45,20 +76,7 @@ class ServerFiles
             return $this->listings[$key];
         }
 
-        $out = [];
-        foreach ($this->repo($server)->getDirectory($dir) as $entry) {
-            $name = (string) (is_array($entry) ? ($entry['name'] ?? '') : ($entry->name ?? ''));
-            if ($name === '') {
-                continue;
-            }
-            $out[] = [
-                'name' => $name,
-                'file' => (bool) (is_array($entry) ? ($entry['file'] ?? true) : ($entry->file ?? true)),
-                'size' => (int) (is_array($entry) ? ($entry['size'] ?? 0) : ($entry->size ?? 0)),
-            ];
-        }
-
-        return $this->listings[$key] = $out;
+        return $this->listings[$key] = $this->offline()->list($server, $dir);
     }
 
     /** @return array<int, array{name: string, file: bool, size: int}>|null null when the folder cannot be listed */
@@ -77,10 +95,12 @@ class ServerFiles
     public function read(Server $server, string $path): string
     {
         try {
-            $content = $this->repo($server)->getContent($path);
-            $this->contents[$server->uuid . '|' . $path] = $content;
+            $content = $this->offline()->read($server, $path);
+            if ($content !== null) {
+                $this->contents[$server->uuid . '|' . $path] = $content;
+            }
 
-            return $content;
+            return $content ?? '';
         } catch (Throwable) {
             return '';
         }
@@ -93,13 +113,13 @@ class ServerFiles
     public function readStrict(Server $server, string $path): ?string
     {
         try {
-            $content = $this->repo($server)->getContent($path);
-        } catch (\Illuminate\Contracts\Filesystem\FileNotFoundException) {
-            return null;
+            $content = $this->offline()->read($server, $path);
         } catch (Throwable $e) {
             throw new \RuntimeException("Could not read {$path} from the game server node, so nothing was changed.", 0, $e);
         }
-        $this->contents[$server->uuid . '|' . $path] = $content;
+        if ($content !== null) {
+            $this->contents[$server->uuid . '|' . $path] = $content;
+        }
 
         return $content;
     }
@@ -116,7 +136,7 @@ class ServerFiles
         $paths = array_values(array_unique($paths));
         $out = [];
         $node = $server->node;
-        if (count($paths) > 1 && $node) {
+        if (count($paths) > 1 && $node && ! $this->offline()->needsCopy($server)) {
             try {
                 $responses = Http::pool(function (Pool $pool) use ($paths, $server, $node) {
                     foreach ($paths as $i => $path) {
@@ -136,8 +156,10 @@ class ServerFiles
                     $trusted = preg_match('/^Pelican Wings\/\S+ \(id:(\w*)\)$/', $agent, $m) === 1 && hash_equals((string) $node->daemon_token_id, $m[1]);
                     if ($r instanceof Response && $trusted && $r->status() === 404) {
                         $out[$path] = '';
+                        $this->offline()->saw($server, $path, null);
                     } elseif ($r instanceof Response && $trusted && $r->successful() && strlen($r->body()) <= self::MAX_READ) {
                         $out[$path] = $this->contents[$server->uuid . '|' . $path] = $r->body();
+                        $this->offline()->saw($server, $path, $r->body());
                     }
                 }
             } catch (Throwable) {
@@ -158,16 +180,15 @@ class ServerFiles
         if (($this->contents[$key] ?? null) === $content) {
             return;
         }
-        $this->repo($server)->putContent($path, $content);
+        $this->offline()->write($server, $path, $content);
         $this->contents[$key] = $content;
         $this->forgetListing($server, dirname($path));
     }
 
     public function delete(Server $server, string $dir, array $names): void
     {
-        $repo = $this->repo($server);
-        if ($names !== [] && method_exists($repo, 'deleteFiles')) {
-            $repo->deleteFiles($dir, array_values($names));
+        if ($names !== []) {
+            $this->offline()->delete($server, $dir, array_values($names));
             foreach ($names as $name) {
                 unset($this->contents[$server->uuid . '|' . rtrim($dir, '/') . '/' . $name]);
             }
@@ -183,17 +204,12 @@ class ServerFiles
             return;
         }
 
-        $repo = $this->repo($server);
         $parent = '/';
         foreach (explode('/', $clean) as $segment) {
             if ($segment === '') {
                 continue;
             }
-            try {
-                $repo->createDirectory($segment, $parent);
-            } catch (Throwable) {
-                // Already exists.
-            }
+            $this->offline()->makeDir($server, $segment, $parent);
             $parent = $parent === '/' ? $segment : "{$parent}/{$segment}";
         }
     }

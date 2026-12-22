@@ -9,6 +9,8 @@
         .zcm-links{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))}
     </style>
 
+    {{ $this->offlineNotice }}
+
     @if ($nodeError)
         <x-filament::section icon="tabler-plug-connected-x" icon-color="danger" heading="Can't reach the game server">
             <p style="margin:0;font-size:.9rem">{{ $nodeError }}</p>
