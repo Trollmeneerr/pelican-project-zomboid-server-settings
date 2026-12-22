@@ -3,7 +3,7 @@
     "identifier": "zomboid-config-manager",
     "name": "Project Zomboid Server Settings",
     "description": "Project Zomboid (Build 42) server manager in native Pelican pages: Workshop mods (find, test, load order) with update notices and automatic game updates, server settings, sandbox (with mod options and starter kit), spawn towns and custom spawn pins on a built-in map, and presets.",
-    "version": "3.2.1",
+    "version": "3.3.0",
     "author": "Trollmeneerr",
     "category": "plugin",
     "url": "https://isyourrefrigerator.online",

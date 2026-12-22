@@ -13,6 +13,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Throwable;
+use ZomboidConfigManager\Support\LabeledActions;
 use ZomboidConfigManager\Workshop\SteamWorkshop;
 
 /** Tab 1: search the Workshop. Everything added here joins the test queue. Ported from Tevo's plugin (MIT). */
@@ -55,11 +56,14 @@ class FindModsTable extends ModsTableBase
                 }
             })
             ->paginated([10])
+            ->stackedOnMobile()
             ->columns([
                 ImageColumn::make('preview_url')->label(''),
                 TextColumn::make('title')
                     ->label(static::t('columns.mod'))
                     ->searchable()
+                    ->weight('semibold')
+                    ->wrap()
                     ->description(fn (array $record): string => mb_strimwidth((string) ($record['short_description'] ?? ''), 0, 121, '…')),
                 TextColumn::make('score')
                     ->label(static::t('columns.rating'))
@@ -100,7 +104,7 @@ class FindModsTable extends ModsTableBase
                 SelectFilter::make('category')->label(static::t('filters.category'))->options(array_combine(self::PZ_TAGS, self::PZ_TAGS))->searchable(),
             ], layout: FiltersLayout::AboveContentCollapsible)
             ->deferFilters(false)
-            ->recordActions([
+            ->recordActions(LabeledActions::row([
                 Action::make('add')
                     ->label(static::t('row.add'))
                     ->icon('tabler-plus')
@@ -117,8 +121,8 @@ class FindModsTable extends ModsTableBase
                     ->color('success')
                     ->disabled()
                     ->visible(fn (array $record) => $this->findIndex((string) $record['workshop_id']) !== null),
-            ])
-            ->headerActions([
+            ]))
+            ->headerActions(LabeledActions::row([
                 Action::make('add_by_url')
                     ->label(static::t('actions.add_by_url'))
                     ->icon('tabler-link-plus')
@@ -148,6 +152,7 @@ class FindModsTable extends ModsTableBase
                 Action::make('import_collection')
                     ->label(static::t('actions.import_collection'))
                     ->icon('tabler-stack-2')
+                    ->color('gray')
                     ->visible(fn () => $this->canWrite())
                     ->schema([
                         TextInput::make('input')->label(static::t('forms.collection_label'))->required()->maxLength(300),
@@ -181,6 +186,6 @@ class FindModsTable extends ModsTableBase
                             Notification::make()->title(static::t('notifications.steam_error'))->body(static::t('notifications.steam_error_body'))->danger()->send();
                         }
                     }),
-            ]);
+            ]));
     }
 }

@@ -41,9 +41,12 @@ return [
         'move_down' => 'Move down (loads later)',
         'edit_ids' => 'Edit mod IDs',
         'rescan' => 'Detect mod IDs from downloaded files',
-        'remove' => 'Remove and delete files',
+        'remove' => 'Remove and delete',
         'add' => 'Add',
         'in_list' => 'In your list',
+        'approve_short' => 'Approve',
+        'reject_short' => 'Reject and remove',
+        'rescan_short' => 'Detect mod IDs',
         'approve' => 'Approve (move to active list)',
         'reject' => 'Reject (leaves the queue, cleans the staging server)',
     ],
@@ -125,7 +128,7 @@ return [
 
     'queue' => [
         'hml_configured' => 'Staging server: :server',
-        'hml_missing' => 'No staging server configured — click the flask (⚗️) up top to pick one.',
+        'hml_missing' => 'No staging server configured — press "Staging settings" to pick one.',
         'hml_autostop' => 'shuts down after 10 min with no players',
         'status_untested' => 'Awaiting test',
         'status_testing' => 'On the staging server since :time',

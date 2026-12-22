@@ -48,6 +48,7 @@ export default function pzMapField({ state, config }) {
         floor: 0,
         cursor: null,
         hover: null,
+        touch: window.matchMedia('(pointer: coarse)').matches,
         goto: '',
         error: null,
         layers: {},
@@ -134,7 +135,7 @@ export default function pzMapField({ state, config }) {
             }
 
             this.map.setView(this.toLatLng(start?.x ?? 10880, start?.y ?? 10040, 0), i.maxLevel - 3);
-            this.map.on('mousemove', (e) => { this.hover = this.toWorld(e.latlng, this.floor); });
+            if (! this.touch) this.map.on('mousemove', (e) => { this.hover = this.toWorld(e.latlng, this.floor); });
             this.map.on('mouseout', () => { this.hover = null; });
             this.map.on('click', (e) => this.pick(this.toWorld(e.latlng, this.floor)));
             this.drawPicks();

@@ -193,12 +193,12 @@ class PzModsPage extends Page
                     ->description('This server\'s AUTO_UPDATE startup variable is not 1, so a restart does not download game or mod updates. Automatic updates and "Update mods now" wait until it is on.')
                     ->warning()
                     ->visible(fn () => ! RestartFlow::autoUpdateVariableOk($this->zServer())),
-                Actions::make([
+                Actions::make(LabeledActions::row([
                     $this->settingsAction(),
                     $this->checkNowAction(),
                     $this->enableAutoUpdateAction(),
                     $this->acknowledgeAction(),
-                ]),
+                ])),
             ]);
     }
 

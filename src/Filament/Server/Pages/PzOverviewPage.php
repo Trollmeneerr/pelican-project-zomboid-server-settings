@@ -5,6 +5,10 @@ namespace ZomboidConfigManager\Filament\Server\Pages;
 use App\Repositories\Daemon\DaemonServerRepository;
 use BackedEnum;
 use Filament\Actions\Action;
+use Illuminate\Support\Str;
+use Filament\Widgets\StatsOverviewWidget\Stat;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Grid;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -135,6 +139,31 @@ class PzOverviewPage extends Page
     }
 
     /** @return array<int, array{url: string, icon: string, title: string, text: string}> */
+    /** The tiles at the top of the page. */
+    public function stats(Schema $schema): Schema
+    {
+        $s = $this->summary;
+        if (! $s) {
+            return $schema->components([]);
+        }
+        $count = fn (int $n, string $word): string => $n . ' ' . Str::plural($word, $n);
+
+        return $schema->components([
+            Grid::make(['default' => 2, 'xl' => 4])->schema([
+                Stat::make('Server', $s['name'] !== '' ? $s['name'] : $this->save)
+                    ->columnSpan(['default' => 2, 'xl' => 1])
+                    ->description('Status: ' . ($this->power === null ? 'checking…' : ucfirst($this->power))),
+                Stat::make('Players', $s['maxPlayers'] !== '' ? $s['maxPlayers'] . ' max' : 'Default')
+                    ->description(($s['pvp'] ? 'PVP on' : 'PVP off') . ' · ' . ($s['open'] ? 'open join' : 'whitelist') . ($s['password'] ? ' · password' : '') . ($s['public'] ? ' · listed' : '')),
+                Stat::make('Mods', $count((int) $s['mods'], 'mod'))
+                    ->description($count((int) $s['workshop'], 'workshop item') . ' · ' . $count(count($s['maps']), 'map')),
+                Stat::make('Spawns', $s['forcedSpawn'] ? 'Forced point' : $count((int) $s['regions'], 'region'))
+                    ->columnSpan(['default' => 2, 'xl' => 1])
+                    ->description($s['forcedSpawn'] ?: implode(', ', $s['regionNames'])),
+            ]),
+        ]);
+    }
+
     public function links(): array
     {
         $links = [
@@ -153,7 +182,6 @@ class PzOverviewPage extends Page
     {
         return LabeledActions::header([
             $this->switchSaveAction(),
-            $this->modeAction(),
             Action::make('create')
                 ->label('New save')
                 ->icon('tabler-plus')
@@ -232,6 +260,7 @@ class PzOverviewPage extends Page
                     $this->reloadPage();
                 }),
             ActionGroup::make([
+                $this->modeAction(),
                 Action::make('reload')
                     ->label('Reload from server')
                     ->icon('tabler-refresh')

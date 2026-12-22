@@ -9,6 +9,7 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Throwable;
+use ZomboidConfigManager\Support\LabeledActions;
 use ZomboidConfigManager\Updates\RestartFlow;
 use ZomboidConfigManager\Updates\UpdateState;
 use ZomboidConfigManager\Workshop\WorldMods;
@@ -74,30 +75,35 @@ class ServerModsTable extends ModsTableBase
                 return $mods;
             })
             ->paginated([20])
+            ->stackedOnMobile()
             ->columns([
                 ImageColumn::make('preview_url')->label(''),
                 TextColumn::make('title')
                     ->label(static::t('columns.mod'))
                     ->searchable()
+                    ->weight('semibold')
+                    ->wrap()
                     ->description(fn (array $record): string => static::t('columns.workshop', ['id' => $record['workshop_id']])),
-                TextColumn::make('selected_mod_ids')->label(static::t('columns.mod_ids'))->badge()->placeholder(static::t('columns.none_detected')),
-                TextColumn::make('update')->label('Update')->badge()->color('warning')->icon('tabler-download')->placeholder(''),
+                TextColumn::make('selected_mod_ids')->label(static::t('columns.mod_ids'))->badge()->color('gray')->wrap()->placeholder(static::t('columns.none_detected')),
+                TextColumn::make('update')->label('Update')->badge()->color('warning')->icon('tabler-download')->placeholder('—')
+                    // Only shown when there is something to say: an empty heading on every card is noise on a phone.
+                    ->visible(fn () => $this->outdated() !== []),
                 TextColumn::make('world_mods')
                     ->label(static::t('columns.in_world'))
                     ->badge()
                     ->color('danger')
                     ->icon('tabler-alert-triangle')
                     ->tooltip(fn (array $record) => empty($record['world_mods']) ? null : static::t('columns.in_world_tooltip'))
-                    ->placeholder(''),
+                    ->placeholder('—')
+                    ->visible(fn () => (bool) app(WorldMods::class)->worldModIds($this->server(), $this->save)),
                 IconColumn::make('enabled')->label(static::t('columns.active'))->boolean(),
             ])
             ->recordUrl(fn (array $record) => static::workshopUrl($record), true)
             ->recordActions([
-                Action::make('toggle')
-                    ->iconButton()
+                ...LabeledActions::row([Action::make('toggle')
+                    ->label(fn (array $record) => empty($record['enabled']) ? static::t('row.enable') : static::t('row.disable'))
                     ->icon(fn (array $record) => empty($record['enabled']) ? 'tabler-toggle-left' : 'tabler-toggle-right')
-                    ->color(fn (array $record) => empty($record['enabled']) ? 'gray' : 'success')
-                    ->tooltip(fn (array $record) => empty($record['enabled']) ? static::t('row.enable') : static::t('row.disable'))
+                    ->color('gray')
                     ->visible(fn () => $this->canWrite())
                     // Confirm only when it hurts: switching off a mod the world uses.
                     ->requiresConfirmation(fn (array $record) => (bool) $this->disablingHurtsWorld($record))
@@ -116,14 +122,12 @@ class ServerModsTable extends ModsTableBase
                         }
                         $data['mods'][$index]['enabled'] = empty($data['mods'][$index]['enabled']);
                         $this->saveData($data);
-                    }),
+                    })]),
                 $this->moveUpAction(),
                 $this->moveDownAction(false),
-                $this->editIdsAction(),
-                $this->rescanAction(),
-                $this->removeAction(),
+                $this->moreMenu([$this->editIdsAction(), $this->rescanAction(), $this->removeAction()]),
             ])
-            ->headerActions([
+            ->headerActions(LabeledActions::row([
                 Action::make('update_mods_now')
                     ->label(fn () => ($n = count($this->outdated())) > 0 ? "Update mods now ({$n})" : 'Update mods now')
                     ->icon('tabler-download')
@@ -146,6 +150,7 @@ class ServerModsTable extends ModsTableBase
                 Action::make('import_ini')
                     ->label(static::t('actions.import_ini'))
                     ->icon('tabler-file-import')
+                    ->color('gray')
                     ->visible(fn () => $this->canWrite())
                     ->requiresConfirmation()
                     ->modalHeading(static::t('modals.import_ini_heading'))
@@ -154,7 +159,7 @@ class ServerModsTable extends ModsTableBase
                 Action::make('apply')
                     ->label(static::t('actions.apply'))
                     ->icon('tabler-device-floppy')
-                    ->color('warning')
+                    ->color('primary')
                     ->visible(fn () => $this->canWrite())
                     ->requiresConfirmation()
                     // Saving is where Mods= changes, so this is where the world check lives.
@@ -207,7 +212,7 @@ class ServerModsTable extends ModsTableBase
                             ? Notification::make()->title(static::t('notifications.restart_sent'))->success()->send()
                             : Notification::make()->title(static::t('notifications.restart_failed'))->body($error)->danger()->send();
                     }),
-            ]);
+            ]));
     }
 
     /** "Save to server": writes Mods= and WorkshopItems= of the chosen save. */

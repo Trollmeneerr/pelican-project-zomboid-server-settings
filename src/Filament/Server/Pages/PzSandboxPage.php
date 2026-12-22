@@ -148,7 +148,7 @@ class PzSandboxPage extends Page implements HasForms
         $schemaFields = Defaults::sandboxFields();
         $sections = [];
         foreach (Defaults::iniFields()['sandbox_easy'] as $title => $keys) {
-            $sections[] = Section::make($title)->columns(4)->schema(
+            $sections[] = Section::make($title)->columns(['default' => 1, 'sm' => 2, 'xl' => 4])->schema(
                 array_map(fn ($key) => $this->field($key, $schemaFields[$key] ?? null), $keys)
             );
             if (count($sections) === 1) {
@@ -167,13 +167,13 @@ class PzSandboxPage extends Page implements HasForms
     {
         $tabs = [];
         foreach (Defaults::sandboxSchema() as $key => $group) {
-            $tabs[] = Tab::make($group['label'])->key($key)->columns(4)->schema(array_map(fn ($f) => $this->field($f['key'], $f), $group['fields']));
+            $tabs[] = Tab::make($group['label'])->key($key)->columns(['default' => 1, 'sm' => 2, 'xl' => 4])->schema(array_map(fn ($f) => $this->field($f['key'], $f), $group['fields']));
         }
         if ($mods = $this->modSections()) {
             $tabs[] = Tab::make('Mods')->key('mods')->icon('tabler-puzzle')->schema($mods);
         }
         if ($other = $this->otherVanillaFields()) {
-            $tabs[] = Tab::make('Other')->key('other')->icon('tabler-list-details')->columns(4)->schema($other);
+            $tabs[] = Tab::make('Other')->key('other')->icon('tabler-list-details')->columns(['default' => 1, 'sm' => 2, 'xl' => 4])->schema($other);
         }
         $tabs[] = Tab::make('Starter kit')->key('kit')->icon('tabler-backpack')->schema([$this->starterKitSection(withToggle: false)]);
 
@@ -185,7 +185,7 @@ class PzSandboxPage extends Page implements HasForms
     {
         $out = [];
         foreach (SandboxTypes::modGroups($this->loaded, $this->customTypes) as $key => $group) {
-            $out[] = Section::make($group['label'])->key('mod-' . md5($key))->columns(4)->collapsible()->collapsed(count($group['fields']) > 12)
+            $out[] = Section::make($group['label'])->key('mod-' . md5($key))->columns(['default' => 1, 'sm' => 2, 'xl' => 4])->collapsible()->collapsed(count($group['fields']) > 12)
                 ->schema(array_map(fn ($f) => $this->field($f['key'], ['label' => $f['label'], 'type' => $f['type']]), $group['fields']));
         }
 
@@ -441,8 +441,8 @@ class PzSandboxPage extends Page implements HasForms
                 ->modalDescription('Players are disconnected while the server restarts.')
                 ->action(fn () => $this->save(restart: true)),
             $this->switchSaveAction(),
-            $this->modeAction(),
             ActionGroup::make([
+                $this->modeAction(),
                 $this->loadPresetAction(),
                 $this->savePresetAction(),
                 $this->deletePresetAction(),

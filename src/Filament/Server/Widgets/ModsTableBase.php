@@ -4,6 +4,7 @@ namespace ZomboidConfigManager\Filament\Server\Widgets;
 
 use App\Models\Server;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
@@ -13,6 +14,7 @@ use Livewire\Attributes\On;
 use Throwable;
 use ZomboidConfigManager\Filament\Server\Pages\Concerns\InteractsWithZomboidServer;
 use ZomboidConfigManager\Support\Access;
+use ZomboidConfigManager\Support\LabeledActions;
 use ZomboidConfigManager\Support\ServerFiles;
 use ZomboidConfigManager\Workshop\ModList;
 use ZomboidConfigManager\Workshop\SteamWorkshop;
@@ -179,6 +181,7 @@ abstract class ModsTableBase extends TableWidget
         return Action::make($name)
             ->label(static::t('actions.configure_hml'))
             ->icon('tabler-flask-2')
+            ->color('gray')
             ->visible(fn () => $this->canWrite())
             ->schema([
                 Select::make('hml_server_id')
@@ -269,10 +272,18 @@ abstract class ModsTableBase extends TableWidget
 
     /* ------------------------------------------------------------------ shared row actions */
 
+    /** Everything a row can do besides its main button, as a menu of labelled items. */
+    protected function moreMenu(array $actions): ActionGroup
+    {
+        return LabeledActions::menu(ActionGroup::make($actions)->label('More')->color('gray'));
+    }
+
     protected function moveUpAction(): Action
     {
         return Action::make('move_up')
             ->iconButton()
+            ->color('gray')
+            ->label(static::t('row.move_up'))
             ->icon('tabler-arrow-up')
             ->tooltip(static::t('row.move_up'))
             ->visible(fn () => $this->canWrite())
@@ -284,6 +295,8 @@ abstract class ModsTableBase extends TableWidget
     {
         return Action::make('move_down')
             ->iconButton()
+            ->color('gray')
+            ->label(static::t('row.move_down'))
             ->icon('tabler-arrow-down')
             ->tooltip(static::t('row.move_down'))
             ->visible(fn () => $this->canWrite())
@@ -294,7 +307,7 @@ abstract class ModsTableBase extends TableWidget
     protected function editIdsAction(): Action
     {
         return Action::make('edit_mod_ids')
-            ->iconButton()
+            ->label(static::t('row.edit_ids'))
             ->icon('tabler-edit')
             ->tooltip(static::t('row.edit_ids'))
             ->visible(fn () => $this->canWrite())
@@ -327,7 +340,7 @@ abstract class ModsTableBase extends TableWidget
     protected function rescanAction(): Action
     {
         return Action::make('rescan')
-            ->iconButton()
+            ->label(static::t('row.rescan_short'))
             ->icon('tabler-refresh')
             ->tooltip(static::t('row.rescan'))
             ->visible(fn () => $this->canWrite())
@@ -356,7 +369,7 @@ abstract class ModsTableBase extends TableWidget
     protected function removeAction(): Action
     {
         return Action::make('remove')
-            ->iconButton()
+            ->label(static::t('row.remove'))
             ->icon('tabler-trash')
             ->color('danger')
             ->tooltip(static::t('row.remove'))

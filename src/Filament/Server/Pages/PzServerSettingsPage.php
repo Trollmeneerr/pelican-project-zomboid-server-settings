@@ -159,7 +159,7 @@ class PzServerSettingsPage extends Page implements HasForms
         $sections = [];
         foreach ($map['easy'] as $title => $fields) {
             $sections[] = Section::make($title)
-                ->columns(3)
+                ->columns(['default' => 1, 'sm' => 2, 'xl' => 3])
                 ->visible(fn () => $this->save !== '')
                 ->schema(array_map(fn ($f) => $this->field(...$f), $fields));
         }
@@ -172,7 +172,7 @@ class PzServerSettingsPage extends Page implements HasForms
     {
         $tabs = [];
         foreach ($map['tabs'] as $key => $tab) {
-            $tabs[] = Tab::make($tab['label'])->key($key)->icon($tab['icon'])->columns(3)
+            $tabs[] = Tab::make($tab['label'])->key($key)->icon($tab['icon'])->columns(['default' => 1, 'sm' => 2, 'xl' => 3])
                 ->schema(array_map(fn ($f) => $this->field(...$f), $tab['fields']));
         }
         $tabs[] = Tab::make('Other keys')->key('other')->icon('tabler-list-details')->schema([
@@ -302,8 +302,8 @@ class PzServerSettingsPage extends Page implements HasForms
                 ->modalDescription('Players are disconnected while the server restarts.')
                 ->action(fn () => $this->save(restart: true)),
             $this->switchSaveAction(),
-            $this->modeAction(),
             ActionGroup::make([
+                $this->modeAction(),
                 $this->loadPresetAction(),
                 $this->savePresetAction(),
                 $this->deletePresetAction(),
@@ -327,7 +327,7 @@ class PzServerSettingsPage extends Page implements HasForms
     private function loadPresetAction(): Action
     {
         return Action::make('loadPreset')
-            ->label('Load a preset or another server')
+            ->label('Load preset or server')
             ->icon('tabler-file-import')
             ->visible(fn () => $this->canWrite() && $this->save !== '')
             ->modalHeading('Load settings')

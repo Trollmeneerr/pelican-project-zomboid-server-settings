@@ -213,7 +213,7 @@ class PzSpawnsPage extends Page implements HasForms
                 CheckboxList::make('towns')
                     ->hiddenLabel()
                     ->options(array_combine(Defaults::VANILLA_TOWNS, Defaults::VANILLA_TOWNS))
-                    ->columns(4)
+                    ->columns(['default' => 2, 'md' => 4])
                     ->bulkToggleable(),
             ]);
     }
@@ -223,10 +223,10 @@ class PzSpawnsPage extends Page implements HasForms
         return Section::make('Custom spawn regions')
             ->icon('tabler-map-pins')
             ->description('Your own spawn choices: a list of pins (stored in a spawnpoints file next to the save), or a map folder from a mod.')
-            ->headerActions([
+            ->headerActions(LabeledActions::row([
                 $this->addRegionAction(),
                 $this->addFromLibraryAction(),
-            ])
+            ]))
             ->schema([
                 Repeater::make('regions')
                     ->hiddenLabel()
@@ -242,10 +242,10 @@ class PzSpawnsPage extends Page implements HasForms
                     ->extraItemActions([$this->addPinsAction()])
                     ->schema([
                         Grid::make(['default' => 1, 'md' => 6])->schema([
-                            TextInput::make('name')->label('Name on the spawn screen')->required()->columnSpan(3),
-                            Select::make('type')->label('Kind')->native(false)->selectablePlaceholder(false)->live()->columnSpan(2)
+                            TextInput::make('name')->label('Name on the spawn screen')->required()->columnSpan(['default' => 'full', 'md' => 3]),
+                            Select::make('type')->label('Kind')->native(false)->selectablePlaceholder(false)->live()->columnSpan(['default' => 'full', 'md' => 2])
                                 ->options(['serverfile' => 'Pins', 'file' => 'Map folder (mod)']),
-                            Toggle::make('enabled')->label('On')->inline(false)->default(true)->columnSpan(1),
+                            Toggle::make('enabled')->label('On')->inline(false)->default(true)->columnSpan(['default' => 'full', 'md' => 1]),
                             TextInput::make('path')->label('Spawnpoints file in the map folder')->placeholder('media/maps/<Folder>/spawnpoints.lua')
                                 ->visible(fn (Get $get) => $get('type') === 'file')->required(fn (Get $get) => $get('type') === 'file')->columnSpanFull(),
                             TextInput::make('file')->dehydratedWhenHidden()->label('Pins file (in the server config folder)')
@@ -287,8 +287,8 @@ class PzSpawnsPage extends Page implements HasForms
             ->description('Spawns every new character at one spot and skips the spawn screen. Stored as SpawnPoint in the .ini.')
             ->collapsible()
             ->collapsed(fn () => ! ($this->data['forced'] ?? false))
-            ->headerActions([$this->pickForcedAction()])
-            ->columns(4)
+            ->headerActions(LabeledActions::row([$this->pickForcedAction()]))
+            ->columns(['default' => 1, 'sm' => 3])
             ->schema([
                 Toggle::make('forced')->label('Force everyone to spawn here')->live()->columnSpanFull(),
                 TextInput::make('fx')->label('X')->numeric()->integer()->minValue(0)->maxValue(SpawnService::MAX_COORD)
@@ -306,7 +306,7 @@ class PzSpawnsPage extends Page implements HasForms
             ->icon('tabler-stack-2')
             ->description('The Map= line of the .ini. Modded maps must come before "Muldraugh, KY".')
             ->collapsible()
-            ->headerActions([$this->detectMapsAction()])
+            ->headerActions(LabeledActions::row([$this->detectMapsAction()]))
             ->schema([
                 TagsInput::make('maps')->hiddenLabel()->reorderable()->placeholder('Map folder name, then Enter')
                     ->splitKeys(['Enter', ';']),
@@ -720,9 +720,9 @@ class PzSpawnsPage extends Page implements HasForms
                 ->modalDescription('Players are disconnected while the server restarts.')
                 ->action(fn () => $this->save(restart: true)),
             $this->switchSaveAction(),
-            $this->modeAction(),
             ActionGroup::make([
                 ActionGroup::make([
+                    $this->modeAction(),
                     $this->copyPinsAction(),
                     $this->deployModAction(),
                     $this->zipAction(),
@@ -746,7 +746,7 @@ class PzSpawnsPage extends Page implements HasForms
     private function copyPinsAction(): Action
     {
         return Action::make('copyPins')
-            ->label('Give each region its own pins file')
+            ->label('Separate pins files')
             ->icon('tabler-files')
             ->visible(fn () => $this->canWrite() && $this->save !== '')
             ->requiresConfirmation()
@@ -774,7 +774,7 @@ class PzSpawnsPage extends Page implements HasForms
     private function deployModAction(): Action
     {
         return Action::make('deployMod')
-            ->label('Install the custom spawns mod')
+            ->label('Install spawns mod')
             ->icon('tabler-package-export')
             ->visible(fn () => $this->canWrite() && $this->save !== '')
             ->requiresConfirmation()
@@ -813,7 +813,7 @@ class PzSpawnsPage extends Page implements HasForms
     private function zipAction(): Action
     {
         return Action::make('zip')
-            ->label('Download the spawns mod (.zip)')
+            ->label('Spawns mod (.zip)')
             ->icon('tabler-download')
             ->visible(fn () => $this->save !== '')
             ->action(function () {

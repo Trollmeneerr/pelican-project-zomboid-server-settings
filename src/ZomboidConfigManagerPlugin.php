@@ -8,6 +8,7 @@ use Filament\Contracts\Plugin;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Panel;
+use Filament\View\PanelsRenderHook;
 use ZomboidConfigManager\Filament\Server\Pages\PzModsPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzOverviewPage;
 use ZomboidConfigManager\Filament\Server\Pages\PzSandboxPage;
@@ -16,12 +17,13 @@ use ZomboidConfigManager\Filament\Server\Pages\PzSpawnsPage;
 use ZomboidConfigManager\Filament\Server\Widgets\FindModsTable;
 use ZomboidConfigManager\Filament\Server\Widgets\ServerModsTable;
 use ZomboidConfigManager\Filament\Server\Widgets\TestModsTable;
+use ZomboidConfigManager\Support\LabeledActions;
 
 class ZomboidConfigManagerPlugin implements HasPluginSettings, Plugin
 {
     use EnvironmentWriterTrait;
 
-    public const VERSION = '3.2.0';
+    public const VERSION = '3.3.0';
 
     public function getId(): string
     {
@@ -39,6 +41,7 @@ class ZomboidConfigManagerPlugin implements HasPluginSettings, Plugin
                 PzSpawnsPage::class,
             ]);
             $panel->widgets([FindModsTable::class, TestModsTable::class, ServerModsTable::class]);
+            $panel->renderHook(PanelsRenderHook::HEAD_END, fn () => LabeledActions::styles());
         }
     }
 

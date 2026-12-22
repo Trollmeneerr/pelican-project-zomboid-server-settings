@@ -11,6 +11,7 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Throwable;
+use ZomboidConfigManager\Support\LabeledActions;
 use ZomboidConfigManager\Services\SaveRepository;
 use ZomboidConfigManager\Support\Access;
 use ZomboidConfigManager\Workshop\ModList;
@@ -40,13 +41,16 @@ class TestModsTable extends ModsTableBase
                 return $mods;
             })
             ->paginated(false)
+            ->stackedOnMobile()
             ->columns([
                 ImageColumn::make('preview_url')->label(''),
                 TextColumn::make('title')
                     ->label(static::t('columns.mod'))
                     ->searchable()
+                    ->weight('semibold')
+                    ->wrap()
                     ->description(fn (array $record): string => static::t('columns.workshop', ['id' => $record['workshop_id']])),
-                TextColumn::make('selected_mod_ids')->label(static::t('columns.mod_ids'))->badge()->placeholder(static::t('columns.none_detected')),
+                TextColumn::make('selected_mod_ids')->label(static::t('columns.mod_ids'))->badge()->color('gray')->wrap()->placeholder(static::t('columns.none_detected')),
                 TextColumn::make('test_status')
                     ->label(static::t('columns.test_status'))
                     ->badge()
@@ -55,8 +59,8 @@ class TestModsTable extends ModsTableBase
             ])
             ->recordUrl(fn (array $record) => static::workshopUrl($record), true)
             ->recordActions([
-                Action::make('approve')
-                    ->iconButton()
+                ...LabeledActions::row([Action::make('approve')
+                    ->label(static::t('row.approve_short'))
                     ->icon('tabler-rosette-discount-check')
                     ->color('success')
                     ->tooltip(static::t('row.approve'))
@@ -76,13 +80,14 @@ class TestModsTable extends ModsTableBase
                         $data['mods'][$index]['approved_at'] = now()->toIso8601String();
                         $this->saveData($data);
                         Notification::make()->title(static::t('notifications.approved'))->body(static::t('notifications.approved_body', ['title' => $record['title']]))->success()->send();
-                    }),
+                    })]),
                 $this->moveUpAction(),
                 $this->moveDownAction(true),
-                $this->editIdsAction(),
-                $this->rescanAction(),
-                Action::make('reject')
-                    ->iconButton()
+                $this->moreMenu([
+                    $this->editIdsAction(),
+                    $this->rescanAction(),
+                    Action::make('reject')
+                    ->label(static::t('row.reject_short'))
                     ->icon('tabler-trash')
                     ->color('danger')
                     ->tooltip(static::t('row.reject'))
@@ -103,8 +108,9 @@ class TestModsTable extends ModsTableBase
                         $cleaned = $this->cleanupOnHml($workshopId);
                         Notification::make()->title(static::t('notifications.rejected'))->body(static::t($cleaned ? 'notifications.rejected_body' : 'notifications.rejected_body_no_hml', ['title' => $record['title']]))->success()->send();
                     }),
+                ]),
             ])
-            ->headerActions([
+            ->headerActions(LabeledActions::row([
                 Action::make('start_hml')
                     ->label(static::t('actions.start_hml'))
                     ->icon('tabler-player-play')
@@ -130,12 +136,12 @@ class TestModsTable extends ModsTableBase
                     ->modalHeading(static::t('modals.test_hml_heading'))
                     ->modalDescription(fn () => static::t('modals.test_hml_description', ['count' => count($this->candidates()), 'server' => $this->hmlServer()?->name ?? '?']))
                     ->action(fn () => $this->sendToTestServer()),
-            ])
+            ]))
             ->emptyStateHeading(static::t('queue.empty_heading'))
             ->emptyStateDescription(static::t('queue.empty_description'))
-            ->emptyStateActions([
+            ->emptyStateActions(LabeledActions::row([
                 $this->configureHmlAction('configure_hml_empty')->button()->visible(fn () => $this->canWrite() && $this->hmlServer() === null),
-            ]);
+            ]));
     }
 
     /** Sending a test writes the test server's list and ini and restarts it. */
